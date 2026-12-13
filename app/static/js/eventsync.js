@@ -143,6 +143,13 @@
         if (kpiLive) kpiLive.textContent = data.totals.live_sessions;
         if (kpiAudit) kpiAudit.textContent = data.audit_entries.length;
 
+        const tabChk = document.getElementById("tab-count-checkins");
+        const tabCodes = document.getElementById("tab-count-codes");
+        const tabAudit = document.getElementById("tab-count-audit");
+        if (tabChk) tabChk.textContent = (data.checkins || []).length;
+        if (tabCodes) tabCodes.textContent = (data.codes || []).length;
+        if (tabAudit) tabAudit.textContent = (data.audit_entries || []).length;
+
         renderSessions(data.sessions || []);
         syncSessionSelects(data.sessions || []);
         renderCodes(data.codes || []);
@@ -189,14 +196,6 @@
                 for (let i = 0; i < 20; i++) {
                     segHtml += '<span class="seg ' + (i < filledSegs ? "is-filled" + (isFull ? " is-full" : "") : "") + '"></span>';
                 }
-                const orgControls = isOrganizer
-                    ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem;padding-top:0.45rem;border-top:1px dashed var(--rule-soft);">
-                        ${s.status !== "live" ? `<button type="button" class="btn btn-sm btn-emerald" onclick="window.EventSyncApp.updateSession('${escapeHtml(s.id)}', 'live')">Set Live</button>` : ""}
-                        ${s.status === "live" ? `<button type="button" class="btn btn-sm" onclick="window.EventSyncApp.updateSession('${escapeHtml(s.id)}', 'closed')">Close</button>` : ""}
-                        <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.bumpCapacity('${escapeHtml(s.id)}', ${s.max_seats + 5})">+5 Seats</button>
-                        <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.setTTL('${escapeHtml(s.id)}', ${s.token_ttl_seconds === 20 ? 120 : 20})">${s.token_ttl_seconds === 20 ? "TTL 120s" : "TTL 20s"}</button>
-                       </div>`
-                    : "";
                 return `
                 <div class="session-card is-${escapeHtml(s.status)}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
@@ -204,13 +203,21 @@
                         <span class="status-pill status-${escapeHtml(s.status)}">${escapeHtml(s.status)}</span>
                     </div>
                     <div style="font-family:var(--font-display);font-weight:800;font-size:1rem;">${escapeHtml(s.title)}</div>
-                    <div style="font-size:0.76rem;color:var(--ink-muted);">Lead: ${escapeHtml(s.instructor)} · Token TTL: <span class="mono">${escapeHtml(s.token_ttl_seconds)}s</span></div>
+                    <div style="font-size:0.76rem;color:var(--ink-muted);">Lead: <strong>${escapeHtml(s.instructor)}</strong> · TTL: <span class="mono">${escapeHtml(s.token_ttl_seconds)}s</span></div>
                     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:0.2rem;">
-                        <span class="mono" style="font-size:1.15rem;font-weight:800;">${s.verified_count} / ${s.max_seats}</span>
-                        <span class="mono" style="font-size:0.74rem;color:${isFull ? "var(--vermilion)" : "var(--ink-muted)"};">${isFull ? "FULL" : s.remaining_seats + " seats left"} · ${s.active_tokens_count} active passes</span>
+                        <span class="mono" style="font-size:1.15rem;font-weight:800;">${s.verified_count} / ${s.max_seats} <span style="font-size:0.74rem;font-weight:600;color:var(--ink-muted);">(${s.fill_pct}%)</span></span>
+                        <span class="mono" style="font-size:0.74rem;color:${isFull ? "var(--vermilion)" : "var(--ink-muted)"};">${isFull ? "FULL" : s.remaining_seats + " left"} · ${s.active_tokens_count} active</span>
                     </div>
                     <div class="segment-meter" aria-label="Capacity gauge">${segHtml}</div>
-                    ${orgControls}
+                    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem;padding-top:0.45rem;border-top:1px dashed var(--rule-soft);">
+                        <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.filterBySession('${escapeHtml(s.id)}')">Filter Roster</button>
+                        ${isOrganizer ? `
+                        ${s.status !== "live" ? `<button type="button" class="btn btn-sm btn-emerald" onclick="window.EventSyncApp.updateSession('${escapeHtml(s.id)}', 'live')">Set Live</button>` : ""}
+                        ${s.status === "live" ? `<button type="button" class="btn btn-sm" onclick="window.EventSyncApp.updateSession('${escapeHtml(s.id)}', 'closed')">Close</button>` : ""}
+                        <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.bumpCapacity('${escapeHtml(s.id)}', ${s.max_seats + 5})">+5 Seats</button>
+                        <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.setTTL('${escapeHtml(s.id)}', ${s.token_ttl_seconds === 20 ? 120 : 20})">${s.token_ttl_seconds === 20 ? "TTL 120s" : "TTL 20s"}</button>
+                        ` : ""}
+                    </div>
                 </div>`;
             })
             .join("");
@@ -515,6 +522,29 @@
                 token_ttl_seconds: ttlSeconds,
             });
             if (res.ok) refreshSnapshot();
+        },
+        switchTab: function (paneId, btnEl) {
+            document.querySelectorAll(".ledger-pane").forEach(function (el) {
+                el.classList.remove("is-active");
+            });
+            document.querySelectorAll(".ledger-tab").forEach(function (el) {
+                el.classList.remove("is-active");
+            });
+            const pane = document.getElementById(paneId);
+            if (pane) pane.classList.add("is-active");
+            if (btnEl) btnEl.classList.add("is-active");
+        },
+        filterBySession: function (sessionId) {
+            const sel = document.getElementById("f-session");
+            if (sel) sel.value = sessionId;
+            refreshSnapshot();
+        },
+        resetFilters: function () {
+            const form = document.getElementById("filter-form");
+            if (form) form.reset();
+            const sel = document.getElementById("f-session");
+            if (sel) sel.value = "";
+            refreshSnapshot();
         },
     };
 

@@ -872,7 +872,7 @@ def build_live_snapshot(
         JOIN workshop_sessions ws ON ws.id = pc.session_id
         WHERE {' AND '.join(code_where)}
         ORDER BY pc.issued_at DESC, pc.id DESC
-        LIMIT 60
+        LIMIT 120
         """,
         code_params,
     ).fetchall()
@@ -911,7 +911,7 @@ def build_live_snapshot(
         JOIN users u ON u.id = c.checked_in_by
         WHERE {' AND '.join(chk_where)}
         ORDER BY c.checked_in_at DESC, c.id DESC
-        LIMIT 50
+        LIMIT 120
         """,
         chk_params,
     ).fetchall()

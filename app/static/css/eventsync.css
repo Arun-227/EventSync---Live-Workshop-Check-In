@@ -591,6 +591,90 @@ select:focus {
     overflow-x: auto;
 }
 
+.ledger-scroll {
+    max-height: 430px;
+    overflow-y: auto;
+    border: 1px solid var(--rule-soft);
+    background: #fff;
+}
+
+.ledger-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.75rem 1rem 0;
+    background: var(--paper);
+    border-bottom: 1.5px solid var(--ink);
+}
+
+.ledger-tab {
+    padding: 0.48rem 0.9rem;
+    border: 1.5px solid var(--ink);
+    border-bottom: none;
+    background: var(--paper-deep);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    position: relative;
+    top: 1.5px;
+}
+
+.ledger-tab.is-active {
+    background: var(--ticket);
+    color: var(--cobalt);
+    border-bottom: 2px solid var(--ticket);
+}
+
+.tab-count {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.06rem 0.38rem;
+    background: var(--ink);
+    color: var(--ticket);
+}
+
+.ledger-tab.is-active .tab-count {
+    background: var(--cobalt);
+    color: #fff;
+}
+
+.ledger-pane {
+    display: none;
+}
+
+.ledger-pane.is-active {
+    display: block;
+}
+
+.sample-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.65rem;
+}
+
+.chip-btn {
+    padding: 0.24rem 0.52rem;
+    border: 1px dashed var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.chip-btn:hover {
+    background: var(--cobalt-soft);
+    border-style: solid;
+    border-color: var(--cobalt);
+}
+
 table.ledger-table {
     width: 100%;
     border-collapse: collapse;
@@ -612,6 +696,9 @@ table.ledger-table {
     letter-spacing: 0.04em;
     background: var(--paper);
     border-bottom: 1.5px solid var(--ink);
+    position: sticky;
+    top: 0;
+    z-index: 2;
 }
 
 .ledger-table tbody tr:hover {

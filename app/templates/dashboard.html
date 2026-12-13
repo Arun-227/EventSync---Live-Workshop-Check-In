@@ -31,7 +31,7 @@
                     </div>
                     <div class="field-group">
                         <label for="checkin-token-input">Participant Check-In Token</label>
-                        <input id="checkin-token-input" name="token_code" type="text" class="mono" required placeholder="SYNC-XXXX-XX" style="text-transform:uppercase;font-weight:700;">
+                        <input id="checkin-token-input" name="token_code" type="text" class="mono" required placeholder="SYNC-XXXX-XX" style="text-transform:uppercase;font-weight:800;font-size:1.05rem;letter-spacing:0.05em;">
                     </div>
                     <div class="field-group">
                         <label for="checkin-idem-key">Request Idempotency Key</label>
@@ -43,8 +43,10 @@
                     </div>
                 </form>
                 <div id="checkin-feedback" class="feedback-box" role="status"></div>
-                <div style="margin-top:0.65rem;font-size:0.74rem;color:var(--ink-muted);">
-                    Tip: Try seeded expired code <span class="mono">SYNC-EXP20-D4</span> (20s expired) or active <span class="mono">SYNC-R102-B2</span>.
+                <div class="sample-chips" aria-label="Quick sample tokens">
+                    <button type="button" class="chip-btn" onclick="window.EventSyncApp.loadIntoKiosk('SYNC-R102-B2', 'SES-001')">Active: SYNC-R102-B2</button>
+                    <button type="button" class="chip-btn" onclick="window.EventSyncApp.loadIntoKiosk('SYNC-LIVE-E5', 'SES-004')">Active: SYNC-LIVE-E5</button>
+                    <button type="button" class="chip-btn" onclick="window.EventSyncApp.loadIntoKiosk('SYNC-EXP20-D4', 'SES-001')">Expired 20s: SYNC-EXP20-D4</button>
                 </div>
             </div>
         </section>
@@ -69,7 +71,7 @@
                     <div class="field-row-2">
                         <div class="field-group">
                             <label for="reg-student-ref">Student Ref ID</label>
-                            <input id="reg-student-ref" name="student_ref" type="text" class="mono" required placeholder="STU-26-110" value="{% if user.role == 'participant' %}STU-26-101{% endif %}">
+                            <input id="reg-student-ref" name="student_ref" type="text" class="mono" required placeholder="STU-26-160" value="{% if user.role == 'participant' %}STU-26-101{% endif %}">
                         </div>
                         <div class="field-group">
                             <label for="reg-batch">Batch</label>
@@ -103,7 +105,7 @@
                     <div class="field-row-2">
                         <div class="field-group">
                             <label for="sess-room">Room</label>
-                            <input id="sess-room" name="room" type="text" required placeholder="Lab D-104">
+                            <input id="sess-room" name="room" type="text" required placeholder="Lab E-201">
                         </div>
                         <div class="field-group">
                             <label for="sess-inst">Instructor</label>
@@ -113,7 +115,7 @@
                     <div class="field-row-2">
                         <div class="field-group">
                             <label for="sess-seats">Max Seats</label>
-                            <input id="sess-seats" name="max_seats" type="number" min="1" max="500" value="20" required>
+                            <input id="sess-seats" name="max_seats" type="number" min="1" max="500" value="25" required>
                         </div>
                         <div class="field-group">
                             <label for="sess-ttl">Token TTL (sec)</label>
@@ -133,7 +135,7 @@
             </div>
             <div class="panel-body" style="font-size:0.82rem;color:var(--ink-muted);">
                 {% if user.role == 'participant' %}
-                You can issue short-lived check-in codes and view live capacity. Gate check-in &amp; organizer session mutations are server-blocked (HTTP 403).
+                You can issue short-lived check-in codes and monitor live seat capacity. Gate check-in &amp; organizer session mutations are server-blocked (HTTP 403).
                 {% else %}
                 You operate the Check-In Kiosk &amp; pass issuer. Session capacity/status and code revocation remain restricted to Lead Organizer <strong>Arun</strong>.
                 {% endif %}
@@ -147,8 +149,8 @@
         <!-- KPI TICKER -->
         <section class="kpi-strip">
             <div class="kpi-cell">
-                <div class="kpi-label">Verified Check-Ins</div>
-                <div id="kpi-checked-in" class="kpi-value mono">{{ snapshot.totals.checked_in }}</div>
+                <div class="kpi-label">Filled Slots (Checked In)</div>
+                <div id="kpi-checked-in" class="kpi-value mono" style="color:var(--emerald);">{{ snapshot.totals.checked_in }}</div>
             </div>
             <div class="kpi-cell">
                 <div class="kpi-label">Total Seat Capacity</div>
@@ -156,10 +158,10 @@
             </div>
             <div class="kpi-cell">
                 <div class="kpi-label">Live Sessions</div>
-                <div id="kpi-live-sessions" class="kpi-value mono">{{ snapshot.totals.live_sessions }}</div>
+                <div id="kpi-live-sessions" class="kpi-value mono" style="color:var(--cobalt);">{{ snapshot.totals.live_sessions }}</div>
             </div>
             <div class="kpi-cell">
-                <div class="kpi-label">Recent Audit Events</div>
+                <div class="kpi-label">Audit Events Logged</div>
                 <div id="kpi-audit-count" class="kpi-value mono">{{ snapshot.audit_entries|length }}</div>
             </div>
         </section>
@@ -181,11 +183,11 @@
                             <span class="status-pill status-{{ s.status }}">{{ s.status }}</span>
                         </div>
                         <div style="font-family:var(--font-display);font-weight:800;font-size:1rem;">{{ s.title }}</div>
-                        <div style="font-size:0.76rem;color:var(--ink-muted);">Lead: {{ s.instructor }} · Token TTL: <span class="mono">{{ s.token_ttl_seconds }}s</span></div>
+                        <div style="font-size:0.76rem;color:var(--ink-muted);">Lead: <strong>{{ s.instructor }}</strong> · TTL: <span class="mono">{{ s.token_ttl_seconds }}s</span></div>
                         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:0.2rem;">
-                            <span class="mono" style="font-size:1.15rem;font-weight:800;">{{ s.verified_count }} / {{ s.max_seats }}</span>
+                            <span class="mono" style="font-size:1.15rem;font-weight:800;">{{ s.verified_count }} / {{ s.max_seats }} <span style="font-size:0.74rem;font-weight:600;color:var(--ink-muted);">({{ s.fill_pct }}%)</span></span>
                             <span class="mono" style="font-size:0.74rem;color:{{ 'var(--vermilion)' if is_full else 'var(--ink-muted)' }};">
-                                {{ 'FULL' if is_full else s.remaining_seats ~ ' seats left' }} · {{ s.active_tokens_count }} active passes
+                                {{ 'FULL' if is_full else s.remaining_seats ~ ' left' }} · {{ s.active_tokens_count }} active
                             </span>
                         </div>
                         <div class="segment-meter" aria-label="Capacity gauge">
@@ -193,28 +195,29 @@
                             <span class="seg {% if i < filled_segs %}is-filled{% if is_full %} is-full{% endif %}{% endif %}"></span>
                             {% endfor %}
                         </div>
-                        {% if user.role == 'organizer' %}
                         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem;padding-top:0.45rem;border-top:1px dashed var(--rule-soft);">
-                            {% if s.status != 'live' %}
-                            <button type="button" class="btn btn-sm btn-emerald" onclick="window.EventSyncApp.updateSession('{{ s.id }}', 'live')">Set Live</button>
+                            <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.filterBySession('{{ s.id }}')">Filter Roster</button>
+                            {% if user.role == 'organizer' %}
+                                {% if s.status != 'live' %}
+                                <button type="button" class="btn btn-sm btn-emerald" onclick="window.EventSyncApp.updateSession('{{ s.id }}', 'live')">Set Live</button>
+                                {% endif %}
+                                {% if s.status == 'live' %}
+                                <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.updateSession('{{ s.id }}', 'closed')">Close</button>
+                                {% endif %}
+                                <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.bumpCapacity('{{ s.id }}', {{ s.max_seats + 5 }})">+5 Seats</button>
+                                <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.setTTL('{{ s.id }}', {{ 120 if s.token_ttl_seconds == 20 else 20 }})">{{ 'TTL 120s' if s.token_ttl_seconds == 20 else 'TTL 20s' }}</button>
                             {% endif %}
-                            {% if s.status == 'live' %}
-                            <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.updateSession('{{ s.id }}', 'closed')">Close</button>
-                            {% endif %}
-                            <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.bumpCapacity('{{ s.id }}', {{ s.max_seats + 5 }})">+5 Seats</button>
-                            <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.setTTL('{{ s.id }}', {{ 120 if s.token_ttl_seconds == 20 else 20 }})">{{ 'TTL 120s' if s.token_ttl_seconds == 20 else 'TTL 20s' }}</button>
                         </div>
-                        {% endif %}
                     </div>
                     {% endfor %}
                 </div>
             </div>
         </section>
 
-        <!-- SERVER-SIDE FILTERED PASSES & CHECKINS -->
+        <!-- SERVER-SIDE FILTERED TABBED TELEMETRY LEDGER -->
         <section class="ticket-panel">
             <div class="panel-head">
-                <h2 class="panel-title">Short-Lived Tokens &amp; Check-In Roster</h2>
+                <h2 class="panel-title">Live Check-Ins, Passes &amp; Audit Ledger</h2>
                 <span class="panel-tag">SERVER-SIDE SEARCH &amp; FILTER</span>
             </div>
             <form id="filter-form" class="filter-bar" method="get" action="{{ url_for('web.dashboard') }}">
@@ -242,117 +245,130 @@
                     <input id="f-search" name="q" type="text" value="{{ filters.q }}" placeholder="STU-26, SYNC-, Maya...">
                 </div>
                 <button type="submit" class="btn btn-primary btn-sm">Apply Filter</button>
-                <a href="{{ url_for('web.dashboard') }}" class="btn btn-sm">Reset</a>
+                <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.resetFilters()">Reset</button>
             </form>
 
+            <div class="ledger-tabs" role="tablist">
+                <button type="button" class="ledger-tab is-active" data-tab="pane-checkins" onclick="window.EventSyncApp.switchTab('pane-checkins', this)">
+                    Verified Check-Ins <span id="tab-count-checkins" class="tab-count">{{ snapshot.checkins|length }}</span>
+                </button>
+                <button type="button" class="ledger-tab" data-tab="pane-codes" onclick="window.EventSyncApp.switchTab('pane-codes', this)">
+                    Issued Passes <span id="tab-count-codes" class="tab-count">{{ snapshot.codes|length }}</span>
+                </button>
+                <button type="button" class="ledger-tab" data-tab="pane-audit" onclick="window.EventSyncApp.switchTab('pane-audit', this)">
+                    Audit Trail <span id="tab-count-audit" class="tab-count">{{ snapshot.audit_entries|length }}</span>
+                </button>
+            </div>
+
             <div class="panel-body">
-                <h3 class="mono" style="font-size:0.76rem;text-transform:uppercase;margin:0 0 0.45rem;">Issued Participant Codes</h3>
-                <div class="table-wrap" style="margin-bottom:1.2rem;">
-                    <table class="ledger-table">
-                        <thead>
-                            <tr>
-                                <th>Token</th>
-                                <th>Participant</th>
-                                <th>Session</th>
-                                <th>State / TTL</th>
-                                <th>Issued</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="codes-tbody">
-                            {% for c in snapshot.codes %}
-                            <tr>
-                                <td class="mono" style="font-weight:700;">{{ c.token_code }}</td>
-                                <td><strong>{{ c.display_alias }}</strong><br><span class="mono" style="font-size:0.73rem;color:var(--ink-muted);">{{ c.student_ref }} · {{ c.batch }}</span></td>
-                                <td class="mono" style="font-size:0.75rem;">{{ c.session_id }}</td>
-                                <td>
-                                    <span class="status-pill status-{{ c.effective_status }}" data-code-status="{{ c.effective_status }}" data-expires-at="{{ c.expires_at }}">
-                                        {% if c.effective_status == 'active' %}{{ (c.seconds_remaining // 60) }}:{{ '%02d' % (c.seconds_remaining % 60) }} left{% else %}{{ c.effective_status|upper }}{% endif %}
-                                    </span>
-                                </td>
-                                <td class="mono" style="font-size:0.74rem;">{{ c.issued_at[11:19] }} UTC</td>
-                                <td style="white-space:nowrap;display:flex;gap:0.3rem;">
-                                    {% if user.role in ('volunteer', 'organizer') and c.effective_status == 'active' %}
-                                    <button type="button" class="btn btn-sm btn-primary" onclick="window.EventSyncApp.loadIntoKiosk('{{ c.token_code }}', '{{ c.session_id }}')">Use in Kiosk</button>
-                                    {% endif %}
-                                    {% if user.role == 'organizer' and c.status == 'active' %}
-                                    <button type="button" class="btn btn-sm btn-vermilion" onclick="window.EventSyncApp.revokeCode('{{ c.id }}')">Revoke</button>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% else %}
-                            <tr><td colspan="6"><div class="empty-state">No participant tokens match the active filter.</div></td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <!-- PANE 1: VERIFIED CHECK-INS -->
+                <div id="pane-checkins" class="ledger-pane is-active">
+                    <div class="table-wrap ledger-scroll">
+                        <table class="ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Check-In ID</th>
+                                    <th>Participant</th>
+                                    <th>Session</th>
+                                    <th>Token</th>
+                                    <th>Kiosk</th>
+                                    <th>Verified Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="checkins-tbody">
+                                {% for chk in snapshot.checkins %}
+                                <tr>
+                                    <td class="mono" style="font-weight:700;">{{ chk.id }}</td>
+                                    <td><strong>{{ chk.display_alias }}</strong> <span class="mono" style="font-size:0.74rem;">({{ chk.student_ref }})</span></td>
+                                    <td class="mono">{{ chk.session_id }}</td>
+                                    <td class="mono">{{ chk.token_code }}</td>
+                                    <td class="mono">{{ chk.kiosk_id }}</td>
+                                    <td class="mono" style="font-size:0.74rem;">{{ chk.checked_in_at[11:19] }} UTC</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="6"><div class="empty-state">No verified check-ins recorded for this filter yet.</div></td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
-                <h3 class="mono" style="font-size:0.76rem;text-transform:uppercase;margin:0 0 0.45rem;">Verified Check-Ins (Unique Attendance)</h3>
-                <div class="table-wrap">
-                    <table class="ledger-table">
-                        <thead>
-                            <tr>
-                                <th>Check-In ID</th>
-                                <th>Participant</th>
-                                <th>Session</th>
-                                <th>Token</th>
-                                <th>Kiosk</th>
-                                <th>Verified Time</th>
-                            </tr>
-                        </thead>
-                        <tbody id="checkins-tbody">
-                            {% for chk in snapshot.checkins %}
-                            <tr>
-                                <td class="mono" style="font-weight:700;">{{ chk.id }}</td>
-                                <td><strong>{{ chk.display_alias }}</strong> <span class="mono" style="font-size:0.74rem;">({{ chk.student_ref }})</span></td>
-                                <td class="mono">{{ chk.session_id }}</td>
-                                <td class="mono">{{ chk.token_code }}</td>
-                                <td class="mono">{{ chk.kiosk_id }}</td>
-                                <td class="mono" style="font-size:0.74rem;">{{ chk.checked_in_at[11:19] }} UTC</td>
-                            </tr>
-                            {% else %}
-                            <tr><td colspan="6"><div class="empty-state">No verified check-ins recorded for this filter yet.</div></td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <!-- PANE 2: ISSUED PARTICIPANT CODES -->
+                <div id="pane-codes" class="ledger-pane">
+                    <div class="table-wrap ledger-scroll">
+                        <table class="ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Token</th>
+                                    <th>Participant</th>
+                                    <th>Session</th>
+                                    <th>State / TTL</th>
+                                    <th>Issued</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="codes-tbody">
+                                {% for c in snapshot.codes %}
+                                <tr>
+                                    <td class="mono" style="font-weight:700;">{{ c.token_code }}</td>
+                                    <td><strong>{{ c.display_alias }}</strong><br><span class="mono" style="font-size:0.73rem;color:var(--ink-muted);">{{ c.student_ref }} · {{ c.batch }}</span></td>
+                                    <td class="mono" style="font-size:0.75rem;">{{ c.session_id }}</td>
+                                    <td>
+                                        <span class="status-pill status-{{ c.effective_status }}" data-code-status="{{ c.effective_status }}" data-expires-at="{{ c.expires_at }}">
+                                            {% if c.effective_status == 'active' %}{{ (c.seconds_remaining // 60) }}:{{ '%02d' % (c.seconds_remaining % 60) }} left{% else %}{{ c.effective_status|upper }}{% endif %}
+                                        </span>
+                                    </td>
+                                    <td class="mono" style="font-size:0.74rem;">{{ c.issued_at[11:19] }} UTC</td>
+                                    <td style="white-space:nowrap;display:flex;gap:0.3rem;">
+                                        {% if user.role in ('volunteer', 'organizer') and c.effective_status == 'active' %}
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="window.EventSyncApp.loadIntoKiosk('{{ c.token_code }}', '{{ c.session_id }}')">Use in Kiosk</button>
+                                        {% endif %}
+                                        {% if user.role == 'organizer' and c.status == 'active' %}
+                                        <button type="button" class="btn btn-sm btn-vermilion" onclick="window.EventSyncApp.revokeCode('{{ c.id }}')">Revoke</button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="6"><div class="empty-state">No participant tokens match the active filter.</div></td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- RECENT AUDIT STREAM -->
-        <section class="ticket-panel">
-            <div class="panel-head">
-                <h2 class="panel-title">Live Audit Trail (Actor · State Transition · Result)</h2>
-                <a href="{{ url_for('web.audit_ledger') }}" class="panel-tag">OPEN FULL LEDGER &rarr;</a>
-            </div>
-            <div class="panel-body">
-                <div class="table-wrap">
-                    <table class="ledger-table">
-                        <thead>
-                            <tr>
-                                <th>Time</th>
-                                <th>Actor</th>
-                                <th>Action</th>
-                                <th>Result</th>
-                                <th>Detail</th>
-                                <th>Old &rarr; New State</th>
-                            </tr>
-                        </thead>
-                        <tbody id="audit-tbody">
-                            {% for a in snapshot.audit_entries %}
-                            <tr>
-                                <td class="mono" style="font-size:0.73rem;">{{ a.created_at[11:19] }} UTC</td>
-                                <td><strong>{{ a.actor_name }}</strong><br><span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">{{ a.actor_role }}</span></td>
-                                <td class="mono" style="font-weight:700;font-size:0.75rem;">{{ a.action }}</td>
-                                <td><span class="status-pill status-{{ a.result }}">{{ a.result }}</span></td>
-                                <td style="font-size:0.78rem;">{{ a.detail }}</td>
-                                <td class="mono" style="font-size:0.69rem;color:var(--ink-muted);">{{ a.old_state }} &rarr; {{ a.new_state }}</td>
-                            </tr>
-                            {% else %}
-                            <tr><td colspan="6"><div class="empty-state">No audit records found.</div></td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <!-- PANE 3: AUDIT TRAIL -->
+                <div id="pane-audit" class="ledger-pane">
+                    <div style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;">
+                        <a href="{{ url_for('web.audit_ledger') }}" class="btn btn-sm">Open Full Audit Page &rarr;</a>
+                    </div>
+                    <div class="table-wrap ledger-scroll">
+                        <table class="ledger-table">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Actor</th>
+                                    <th>Action</th>
+                                    <th>Result</th>
+                                    <th>Detail</th>
+                                    <th>Old &rarr; New State</th>
+                                </tr>
+                            </thead>
+                            <tbody id="audit-tbody">
+                                {% for a in snapshot.audit_entries %}
+                                <tr>
+                                    <td class="mono" style="font-size:0.73rem;">{{ a.created_at[11:19] }} UTC</td>
+                                    <td><strong>{{ a.actor_name }}</strong><br><span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">{{ a.actor_role }}</span></td>
+                                    <td class="mono" style="font-weight:700;font-size:0.75rem;">{{ a.action }}</td>
+                                    <td><span class="status-pill status-{{ a.result }}">{{ a.result }}</span></td>
+                                    <td style="font-size:0.78rem;">{{ a.detail }}</td>
+                                    <td class="mono" style="font-size:0.69rem;color:var(--ink-muted);">{{ a.old_state }} &rarr; {{ a.new_state }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="6"><div class="empty-state">No audit records found.</div></td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </section>

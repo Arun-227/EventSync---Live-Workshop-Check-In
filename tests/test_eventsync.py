@@ -317,3 +317,27 @@ def test_sse_stream_audit_page_and_safe_404(app) -> None:
     assert "event: connected" in first_chunk
     stream_resp.close()
 
+
+def test_seeded_database_has_more_than_35_filled_slots(app, db_file: str) -> None:
+    """Verify synthetic seed populates >35 filled check-in slots reconciled with capacities."""
+    client = app.test_client()
+    login_as(client, "arun")
+    snap = client.get("/api/live-summary").get_json()
+    assert snap["ok"] is True
+    assert snap["totals"]["checked_in"] > 35
+    assert len(snap["checkins"]) > 35
+
+    conn = create_connection(db_file)
+    try:
+        rows = conn.execute(
+            """
+            SELECT c.session_id, c.checked_in_count,
+                   (SELECT COUNT(*) FROM checkins k WHERE k.session_id = c.session_id) AS actual
+            FROM capacities c
+            """
+        ).fetchall()
+        for r in rows:
+            assert r["checked_in_count"] == r["actual"]
+    finally:
+        conn.close()
+
