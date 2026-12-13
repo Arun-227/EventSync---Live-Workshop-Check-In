@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="desk-grid">
+    <!-- LEFT TICKET-DESK ACTION RAIL -->
+    <aside class="rail-stack">
+        {% if user.role in ('volunteer', 'organizer') %}
+        <section class="ticket-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Gate Check-In Kiosk</h2>
+                <span class="panel-tag">ATOMIC + IDEMPOTENT</span>
+            </div>
+            <div class="panel-body">
+                <form id="checkin-form">
+                    <div class="field-row-2">
+                        <div class="field-group">
+                            <label for="checkin-session-select">Workshop Session</label>
+                            <select id="checkin-session-select" name="session_id" required>
+                                {% for s in snapshot.sessions %}
+                                <option value="{{ s.id }}">{{ s.id }} · {{ s.title }} ({{ s.status }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="kiosk-id-select">Kiosk Terminal</label>
+                            <select id="kiosk-id-select" name="kiosk_id">
+                                <option value="KIOSK-A" {% if user.username == 'kiosk_a' %}selected{% endif %}>KIOSK-A (Gate 1)</option>
+                                <option value="KIOSK-B" {% if user.username == 'kiosk_b' %}selected{% endif %}>KIOSK-B (Gate 2)</option>
+                                <option value="KIOSK-ARUN" {% if user.role == 'organizer' %}selected{% endif %}>KIOSK-ARUN (Desk)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label for="checkin-token-input">Participant Check-In Token</label>
+                        <input id="checkin-token-input" name="token_code" type="text" class="mono" required placeholder="SYNC-XXXX-XX" style="text-transform:uppercase;font-weight:700;">
+                    </div>
+                    <div class="field-group">
+                        <label for="checkin-idem-key">Request Idempotency Key</label>
+                        <input id="checkin-idem-key" name="idempotency_key" type="text" class="mono" readonly style="background:var(--paper);font-size:0.74rem;">
+                    </div>
+                    <div style="display:flex;gap:0.5rem;">
+                        <button type="submit" id="btn-submit-checkin" class="btn btn-emerald" style="flex:1;">Verify &amp; Check In</button>
+                        <button type="submit" id="btn-retry-idem" class="btn btn-sm" title="Simulate network retry with identical idempotency key">Retry Key</button>
+                    </div>
+                </form>
+                <div id="checkin-feedback" class="feedback-box" role="status"></div>
+                <div style="margin-top:0.65rem;font-size:0.74rem;color:var(--ink-muted);">
+                    Tip: Try seeded expired code <span class="mono">SYNC-EXP20-D4</span> (20s expired) or active <span class="mono">SYNC-R102-B2</span>.
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- REGISTRATION & SHORT-LIVED PASS ISSUER -->
+        <section class="ticket-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Issue Workshop Pass</h2>
+                <span class="panel-tag">SHORT-LIVED TOKEN</span>
+            </div>
+            <div class="panel-body">
+                <form id="register-form">
+                    <div class="field-group">
+                        <label for="reg-session">Target Session</label>
+                        <select id="reg-session" name="session_id" required>
+                            {% for s in snapshot.sessions %}
+                            <option value="{{ s.id }}">{{ s.id }} · {{ s.title }} ({{ s.token_ttl_seconds }}s TTL)</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field-row-2">
+                        <div class="field-group">
+                            <label for="reg-student-ref">Student Ref ID</label>
+                            <input id="reg-student-ref" name="student_ref" type="text" class="mono" required placeholder="STU-26-110" value="{% if user.role == 'participant' %}STU-26-101{% endif %}">
+                        </div>
+                        <div class="field-group">
+                            <label for="reg-batch">Batch</label>
+                            <input id="reg-batch" name="batch" type="text" required placeholder="2026-A" value="{{ user.batch }}">
+                        </div>
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-alias">Display Alias (No PII)</label>
+                        <input id="reg-alias" name="display_alias" type="text" required placeholder="e.g., Priya S." value="{% if user.role == 'participant' %}{{ user.display_name }}{% endif %}">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Generate Short-Lived Check-In Code</button>
+                </form>
+                <div id="register-feedback" class="feedback-box" role="status"></div>
+                <div id="issued-pass-holder"></div>
+            </div>
+        </section>
+
+        {% if user.role == 'organizer' %}
+        <!-- ORGANIZER ARUN SESSION CREATOR -->
+        <section class="ticket-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Arun's Session Control</h2>
+                <span class="panel-tag">ORGANIZER ONLY</span>
+            </div>
+            <div class="panel-body">
+                <form id="create-session-form">
+                    <div class="field-group">
+                        <label for="sess-title">New Workshop Title</label>
+                        <input id="sess-title" name="title" type="text" required placeholder="e.g., Flask Testing Lab">
+                    </div>
+                    <div class="field-row-2">
+                        <div class="field-group">
+                            <label for="sess-room">Room</label>
+                            <input id="sess-room" name="room" type="text" required placeholder="Lab D-104">
+                        </div>
+                        <div class="field-group">
+                            <label for="sess-inst">Instructor</label>
+                            <input id="sess-inst" name="instructor" type="text" required value="Arun">
+                        </div>
+                    </div>
+                    <div class="field-row-2">
+                        <div class="field-group">
+                            <label for="sess-seats">Max Seats</label>
+                            <input id="sess-seats" name="max_seats" type="number" min="1" max="500" value="20" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="sess-ttl">Token TTL (sec)</label>
+                            <input id="sess-ttl" name="token_ttl_seconds" type="number" min="15" max="3600" value="120" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-ink btn-block">Launch Workshop Session</button>
+                </form>
+                <div id="session-create-feedback" class="feedback-box" role="status"></div>
+            </div>
+        </section>
+        {% else %}
+        <section class="ticket-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Role Boundaries</h2>
+                <span class="panel-tag">{{ user.role|upper }}</span>
+            </div>
+            <div class="panel-body" style="font-size:0.82rem;color:var(--ink-muted);">
+                {% if user.role == 'participant' %}
+                You can issue short-lived check-in codes and view live capacity. Gate check-in &amp; organizer session mutations are server-blocked (HTTP 403).
+                {% else %}
+                You operate the Check-In Kiosk &amp; pass issuer. Session capacity/status and code revocation remain restricted to Lead Organizer <strong>Arun</strong>.
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+    </aside>
+
+    <!-- RIGHT LIVE TELEMETRY STAGE -->
+    <div class="main-stack">
+        <!-- KPI TICKER -->
+        <section class="kpi-strip">
+            <div class="kpi-cell">
+                <div class="kpi-label">Verified Check-Ins</div>
+                <div id="kpi-checked-in" class="kpi-value mono">{{ snapshot.totals.checked_in }}</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Total Seat Capacity</div>
+                <div id="kpi-capacity" class="kpi-value mono">{{ snapshot.totals.capacity }}</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Live Sessions</div>
+                <div id="kpi-live-sessions" class="kpi-value mono">{{ snapshot.totals.live_sessions }}</div>
+            </div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Recent Audit Events</div>
+                <div id="kpi-audit-count" class="kpi-value mono">{{ snapshot.audit_entries|length }}</div>
+            </div>
+        </section>
+
+        <!-- PER-SESSION CAPACITY MATRIX -->
+        <section class="ticket-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Live Workshop Sessions &amp; Seat Capacity</h2>
+                <span class="panel-tag">RECONCILED FROM UNIQUE CHECKINS</span>
+            </div>
+            <div class="panel-body">
+                <div id="sessions-grid" class="sessions-grid">
+                    {% for s in snapshot.sessions %}
+                    {% set filled_segs = ((s.verified_count / s.max_seats) * 20)|round|int if s.max_seats > 0 else 0 %}
+                    {% set is_full = s.verified_count >= s.max_seats %}
+                    <div class="session-card is-{{ s.status }}">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                            <span class="mono" style="font-size:0.74rem;font-weight:700;">{{ s.id }} · {{ s.room }}</span>
+                            <span class="status-pill status-{{ s.status }}">{{ s.status }}</span>
+                        </div>
+                        <div style="font-family:var(--font-display);font-weight:800;font-size:1rem;">{{ s.title }}</div>
+                        <div style="font-size:0.76rem;color:var(--ink-muted);">Lead: {{ s.instructor }} · Token TTL: <span class="mono">{{ s.token_ttl_seconds }}s</span></div>
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:0.2rem;">
+                            <span class="mono" style="font-size:1.15rem;font-weight:800;">{{ s.verified_count }} / {{ s.max_seats }}</span>
+                            <span class="mono" style="font-size:0.74rem;color:{{ 'var(--vermilion)' if is_full else 'var(--ink-muted)' }};">
+                                {{ 'FULL' if is_full else s.remaining_seats ~ ' seats left' }} · {{ s.active_tokens_count }} active passes
+                            </span>
+                        </div>
+                        <div class="segment-meter" aria-label="Capacity gauge">
+                            {% for i in range(20) %}
+                            <span class="seg {% if i < filled_segs %}is-filled{% if is_full %} is-full{% endif %}{% endif %}"></span>
+                            {% endfor %}
+                        </div>
+                        {% if user.role == 'organizer' %}
+                        <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem;padding-top:0.45rem;border-top:1px dashed var(--rule-soft);">
+                            {% if s.status != 'live' %}
+                            <button type="button" class="btn btn-sm btn-emerald" onclick="window.EventSyncApp.updateSession('{{ s.id }}', 'live')">Set Live</button>
+                            {% endif %}
+                            {% if s.status == 'live' %}
+                            <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.updateSession('{{ s.id }}', 'closed')">Close</button>
+                            {% endif %}
+                            <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.bumpCapacity('{{ s.id }}', {{ s.max_seats + 5 }})">+5 Seats</button>
+                            <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.setTTL('{{ s.id }}', {{ 120 if s.token_ttl_seconds == 20 else 20 }})">{{ 'TTL 120s' if s.token_ttl_seconds == 20 else 'TTL 20s' }}</button>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <!-- SERVER-SIDE FILTERED PASSES & CHECKINS -->
+        <section class="ticket-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Short-Lived Tokens &amp; Check-In Roster</h2>
+                <span class="panel-tag">SERVER-SIDE SEARCH &amp; FILTER</span>
+            </div>
+            <form id="filter-form" class="filter-bar" method="get" action="{{ url_for('web.dashboard') }}">
+                <div class="f-item">
+                    <label for="f-session" style="display:block;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Session</label>
+                    <select id="f-session" name="session_id">
+                        <option value="">All Sessions</option>
+                        {% for s in snapshot.sessions %}
+                        <option value="{{ s.id }}" {% if filters.session_id == s.id %}selected{% endif %}>{{ s.id }} · {{ s.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="f-item">
+                    <label for="f-status" style="display:block;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Code Status</label>
+                    <select id="f-status" name="status">
+                        <option value="">All Statuses</option>
+                        <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active</option>
+                        <option value="checked_in" {% if filters.status == 'checked_in' %}selected{% endif %}>Checked In</option>
+                        <option value="expired" {% if filters.status == 'expired' %}selected{% endif %}>Expired</option>
+                        <option value="revoked" {% if filters.status == 'revoked' %}selected{% endif %}>Revoked</option>
+                    </select>
+                </div>
+                <div class="f-item" style="flex:2 1 220px;">
+                    <label for="f-search" style="display:block;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Search Ref / Alias / Token</label>
+                    <input id="f-search" name="q" type="text" value="{{ filters.q }}" placeholder="STU-26, SYNC-, Maya...">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Apply Filter</button>
+                <a href="{{ url_for('web.dashboard') }}" class="btn btn-sm">Reset</a>
+            </form>
+
+            <div class="panel-body">
+                <h3 class="mono" style="font-size:0.76rem;text-transform:uppercase;margin:0 0 0.45rem;">Issued Participant Codes</h3>
+                <div class="table-wrap" style="margin-bottom:1.2rem;">
+                    <table class="ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Token</th>
+                                <th>Participant</th>
+                                <th>Session</th>
+                                <th>State / TTL</th>
+                                <th>Issued</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="codes-tbody">
+                            {% for c in snapshot.codes %}
+                            <tr>
+                                <td class="mono" style="font-weight:700;">{{ c.token_code }}</td>
+                                <td><strong>{{ c.display_alias }}</strong><br><span class="mono" style="font-size:0.73rem;color:var(--ink-muted);">{{ c.student_ref }} · {{ c.batch }}</span></td>
+                                <td class="mono" style="font-size:0.75rem;">{{ c.session_id }}</td>
+                                <td>
+                                    <span class="status-pill status-{{ c.effective_status }}" data-code-status="{{ c.effective_status }}" data-expires-at="{{ c.expires_at }}">
+                                        {% if c.effective_status == 'active' %}{{ (c.seconds_remaining // 60) }}:{{ '%02d' % (c.seconds_remaining % 60) }} left{% else %}{{ c.effective_status|upper }}{% endif %}
+                                    </span>
+                                </td>
+                                <td class="mono" style="font-size:0.74rem;">{{ c.issued_at[11:19] }} UTC</td>
+                                <td style="white-space:nowrap;display:flex;gap:0.3rem;">
+                                    {% if user.role in ('volunteer', 'organizer') and c.effective_status == 'active' %}
+                                    <button type="button" class="btn btn-sm btn-primary" onclick="window.EventSyncApp.loadIntoKiosk('{{ c.token_code }}', '{{ c.session_id }}')">Use in Kiosk</button>
+                                    {% endif %}
+                                    {% if user.role == 'organizer' and c.status == 'active' %}
+                                    <button type="button" class="btn btn-sm btn-vermilion" onclick="window.EventSyncApp.revokeCode('{{ c.id }}')">Revoke</button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6"><div class="empty-state">No participant tokens match the active filter.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 class="mono" style="font-size:0.76rem;text-transform:uppercase;margin:0 0 0.45rem;">Verified Check-Ins (Unique Attendance)</h3>
+                <div class="table-wrap">
+                    <table class="ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Check-In ID</th>
+                                <th>Participant</th>
+                                <th>Session</th>
+                                <th>Token</th>
+                                <th>Kiosk</th>
+                                <th>Verified Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="checkins-tbody">
+                            {% for chk in snapshot.checkins %}
+                            <tr>
+                                <td class="mono" style="font-weight:700;">{{ chk.id }}</td>
+                                <td><strong>{{ chk.display_alias }}</strong> <span class="mono" style="font-size:0.74rem;">({{ chk.student_ref }})</span></td>
+                                <td class="mono">{{ chk.session_id }}</td>
+                                <td class="mono">{{ chk.token_code }}</td>
+                                <td class="mono">{{ chk.kiosk_id }}</td>
+                                <td class="mono" style="font-size:0.74rem;">{{ chk.checked_in_at[11:19] }} UTC</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6"><div class="empty-state">No verified check-ins recorded for this filter yet.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- RECENT AUDIT STREAM -->
+        <section class="ticket-panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Live Audit Trail (Actor · State Transition · Result)</h2>
+                <a href="{{ url_for('web.audit_ledger') }}" class="panel-tag">OPEN FULL LEDGER &rarr;</a>
+            </div>
+            <div class="panel-body">
+                <div class="table-wrap">
+                    <table class="ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Actor</th>
+                                <th>Action</th>
+                                <th>Result</th>
+                                <th>Detail</th>
+                                <th>Old &rarr; New State</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-tbody">
+                            {% for a in snapshot.audit_entries %}
+                            <tr>
+                                <td class="mono" style="font-size:0.73rem;">{{ a.created_at[11:19] }} UTC</td>
+                                <td><strong>{{ a.actor_name }}</strong><br><span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">{{ a.actor_role }}</span></td>
+                                <td class="mono" style="font-weight:700;font-size:0.75rem;">{{ a.action }}</td>
+                                <td><span class="status-pill status-{{ a.result }}">{{ a.result }}</span></td>
+                                <td style="font-size:0.78rem;">{{ a.detail }}</td>
+                                <td class="mono" style="font-size:0.69rem;color:var(--ink-muted);">{{ a.old_state }} &rarr; {{ a.new_state }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6"><div class="empty-state">No audit records found.</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

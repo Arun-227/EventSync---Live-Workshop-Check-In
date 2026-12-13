@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="ticket-panel" style="max-width:580px;margin:2.5rem auto;">
+    <div class="panel-head">
+        <h2 class="panel-title">500 · Unexpected Server Error</h2>
+        <span class="status-pill status-REJECTED">SAFE HANDLER</span>
+    </div>
+    <div class="panel-body">
+        <p style="margin-top:0;">An internal error occurred while processing your request. No stack traces or secrets are exposed.</p>
+        <a href="{{ url_for('web.dashboard') }}" class="btn btn-primary btn-sm">Back to EventSync Desk</a>
+    </div>
+</div>
+{% endblock %}

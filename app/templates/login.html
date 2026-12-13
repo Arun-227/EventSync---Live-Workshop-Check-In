@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login-stage">
+    <div class="login-grid">
+        <section class="login-hero">
+            <div>
+                <div class="leader-pill" style="display:inline-block;margin-bottom:0.75rem;">TOP POSITION · ARUN</div>
+                <h2 style="font-family:var(--font-display);font-size:1.85rem;line-height:1.15;margin:0 0 0.75rem;">
+                    EventSync - Live Workshop Check-In
+                </h2>
+                <p style="font-size:0.9rem;opacity:0.85;margin:0;">
+                    Real-time workshop registration, short-lived pass issuance, dual-kiosk atomic check-in, and immutable audit telemetry powered by Flask + SQLite WAL + SSE.
+                </p>
+            </div>
+
+            <div>
+                <div class="mono" style="font-size:0.72rem;text-transform:uppercase;opacity:0.7;margin-bottom:0.5rem;">
+                    Quick-Fill Demo Identities (Password: SyncDemo@2026)
+                </div>
+                <div style="display:flex;flex-direction:column;gap:0.45rem;">
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('arun')">
+                        <span><strong>Arun</strong> · Lead Event Organizer (Top Chair)</span>
+                        <span class="mono">arun</span>
+                    </button>
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('kiosk_a')">
+                        <span><strong>Priya V.</strong> · Volunteer Checker (Kiosk-A)</span>
+                        <span class="mono">kiosk_a</span>
+                    </button>
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('kiosk_b')">
+                        <span><strong>Karthik R.</strong> · Volunteer Checker (Kiosk-B)</span>
+                        <span class="mono">kiosk_b</span>
+                    </button>
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('maya_p')">
+                        <span><strong>Maya S.</strong> · Workshop Participant</span>
+                        <span class="mono">maya_p</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="login-form-pane">
+            <h3 style="font-family:var(--font-display);margin:0 0 0.35rem;font-size:1.3rem;">Operator &amp; Participant Sign-In</h3>
+            <p style="font-size:0.84rem;color:var(--ink-muted);margin:0 0 1.2rem;">
+                Server-enforced session auth with CSRF &amp; role permissions.
+            </p>
+
+            {% if error_msg %}
+            <div class="feedback-box feedback-err is-visible" style="margin-bottom:1rem;">
+                {{ error_msg }}
+            </div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('web.login') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field-group">
+                    <label for="username">Username</label>
+                    <input id="username" name="username" type="text" required autocomplete="username" placeholder="e.g., arun">
+                </div>
+                <div class="field-group">
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter account password">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" style="margin-top:0.4rem;">
+                    Enter EventSync Console &rarr;
+                </button>
+            </form>
+
+            <div style="margin-top:1.3rem;padding-top:0.9rem;border-top:1px dashed var(--rule-soft);font-size:0.78rem;color:var(--ink-muted);">
+                <strong>Privacy Guarantee:</strong> Synthetic student references only (no Aadhaar, health, financial, or address fields).
+            </div>
+        </section>
+    </div>
+</div>
+
+<script>
+function fillDemo(uname) {
+    document.getElementById("username").value = uname;
+    document.getElementById("password").value = "SyncDemo@2026";
+    document.getElementById("username").focus();
+}
+</script>
+{% endblock %}

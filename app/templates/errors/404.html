@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="ticket-panel" style="max-width:580px;margin:2.5rem auto;">
+    <div class="panel-head">
+        <h2 class="panel-title">404 · Resource Not Found</h2>
+        <span class="panel-tag">SAFE ERROR PAGE</span>
+    </div>
+    <div class="panel-body">
+        <p style="margin-top:0;">The requested EventSync page or session record does not exist.</p>
+        <a href="{{ url_for('web.dashboard') }}" class="btn btn-primary btn-sm">Back to EventSync Desk</a>
+    </div>
+</div>
+{% endblock %}
