@@ -190,26 +190,25 @@
         const isOrganizer = cfg.userRole === "organizer";
         grid.innerHTML = sessions
             .map(function (s) {
-                const filledSegs = s.max_seats > 0 ? Math.min(20, Math.round((s.verified_count / s.max_seats) * 20)) : 0;
                 const isFull = s.verified_count >= s.max_seats;
-                let segHtml = "";
-                for (let i = 0; i < 20; i++) {
-                    segHtml += '<span class="seg ' + (i < filledSegs ? "is-filled" + (isFull ? " is-full" : "") : "") + '"></span>';
-                }
+                const isHigh = s.fill_pct >= 75 && !isFull;
+                const fillClass = isFull ? "is-full" : isHigh ? "is-high" : "";
                 return `
                 <div class="session-card is-${escapeHtml(s.status)}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-                        <span class="mono" style="font-size:0.74rem;font-weight:700;">${escapeHtml(s.id)} · ${escapeHtml(s.room)}</span>
+                        <span class="mono" style="font-size:0.72rem;color:var(--text-secondary);font-weight:700;">${escapeHtml(s.id)} · ${escapeHtml(s.room)}</span>
                         <span class="status-pill status-${escapeHtml(s.status)}">${escapeHtml(s.status)}</span>
                     </div>
-                    <div style="font-family:var(--font-display);font-weight:800;font-size:1rem;">${escapeHtml(s.title)}</div>
-                    <div style="font-size:0.76rem;color:var(--ink-muted);">Lead: <strong>${escapeHtml(s.instructor)}</strong> · TTL: <span class="mono">${escapeHtml(s.token_ttl_seconds)}s</span></div>
-                    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:0.2rem;">
-                        <span class="mono" style="font-size:1.15rem;font-weight:800;">${s.verified_count} / ${s.max_seats} <span style="font-size:0.74rem;font-weight:600;color:var(--ink-muted);">(${s.fill_pct}%)</span></span>
-                        <span class="mono" style="font-size:0.74rem;color:${isFull ? "var(--vermilion)" : "var(--ink-muted)"};">${isFull ? "FULL" : s.remaining_seats + " left"} · ${s.active_tokens_count} active</span>
+                    <div style="font-family:var(--font-display);font-weight:800;font-size:0.98rem;">${escapeHtml(s.title)}</div>
+                    <div style="font-size:0.76rem;color:var(--text-secondary);">Lead: <strong style="color:var(--text-primary);">${escapeHtml(s.instructor)}</strong> · TTL <span class="mono">${escapeHtml(s.token_ttl_seconds)}s</span></div>
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:0.15rem;">
+                        <span class="mono" style="font-size:1.15rem;font-weight:800;">${s.verified_count} / ${s.max_seats} <span style="font-size:0.74rem;color:var(--text-secondary);font-weight:500;">(${s.fill_pct}%)</span></span>
+                        <span class="mono" style="font-size:0.72rem;color:${isFull ? "#fda4af" : "var(--text-secondary)"};">${isFull ? "FULL" : s.remaining_seats + " left"} · ${s.active_tokens_count} active</span>
                     </div>
-                    <div class="segment-meter" aria-label="Capacity gauge">${segHtml}</div>
-                    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.35rem;padding-top:0.45rem;border-top:1px dashed var(--rule-soft);">
+                    <div class="meter-track" aria-label="Capacity gauge">
+                        <div class="meter-fill ${fillClass}" style="width:${s.fill_pct}%;"></div>
+                    </div>
+                    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.3rem;padding-top:0.45rem;border-top:1px solid var(--border-subtle);">
                         <button type="button" class="btn btn-sm" onclick="window.EventSyncApp.filterBySession('${escapeHtml(s.id)}')">Filter Roster</button>
                         ${isOrganizer ? `
                         ${s.status !== "live" ? `<button type="button" class="btn btn-sm btn-emerald" onclick="window.EventSyncApp.updateSession('${escapeHtml(s.id)}', 'live')">Set Live</button>` : ""}
@@ -250,10 +249,10 @@
                 return `
                 <tr>
                     <td class="mono" style="font-weight:700;">${escapeHtml(c.token_code)}</td>
-                    <td><strong>${escapeHtml(c.display_alias)}</strong><br><span class="mono" style="font-size:0.73rem;color:var(--ink-muted);">${escapeHtml(c.student_ref)} · ${escapeHtml(c.batch)}</span></td>
+                    <td><strong>${escapeHtml(c.display_alias)}</strong><br><span class="mono" style="font-size:0.73rem;color:var(--text-secondary);">${escapeHtml(c.student_ref)} · ${escapeHtml(c.batch)}</span></td>
                     <td class="mono" style="font-size:0.75rem;">${escapeHtml(c.session_id)}</td>
                     <td><span class="status-pill status-${escapeHtml(eff)}" data-code-status="${escapeHtml(eff)}" data-expires-at="${escapeHtml(c.expires_at)}">${escapeHtml(timerText)}</span></td>
-                    <td class="mono" style="font-size:0.74rem;">${formatUtcShort(c.issued_at)}</td>
+                    <td class="mono" style="font-size:0.74rem;color:var(--text-secondary);">${formatUtcShort(c.issued_at)}</td>
                     <td style="white-space:nowrap;display:flex;gap:0.3rem;">${loadBtn}${revBtn}</td>
                 </tr>`;
             })
@@ -293,12 +292,12 @@
             .map(function (a) {
                 return `
                 <tr>
-                    <td class="mono" style="font-size:0.73rem;">${formatUtcShort(a.created_at)}</td>
-                    <td><strong>${escapeHtml(a.actor_name)}</strong><br><span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">${escapeHtml(a.actor_role)}</span></td>
+                    <td class="mono" style="font-size:0.73rem;color:var(--text-secondary);">${formatUtcShort(a.created_at)}</td>
+                    <td><strong>${escapeHtml(a.actor_name)}</strong><br><span class="mono" style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(a.actor_role)}</span></td>
                     <td class="mono" style="font-weight:700;font-size:0.75rem;">${escapeHtml(a.action)}</td>
                     <td><span class="status-pill status-${escapeHtml(a.result)}">${escapeHtml(a.result)}</span></td>
                     <td style="font-size:0.78rem;">${escapeHtml(a.detail)}</td>
-                    <td class="mono" style="font-size:0.69rem;color:var(--ink-muted);">${escapeHtml(a.old_state)} → ${escapeHtml(a.new_state)}</td>
+                    <td class="mono" style="font-size:0.69rem;color:var(--text-muted);">${escapeHtml(a.old_state)} → ${escapeHtml(a.new_state)}</td>
                 </tr>`;
             })
             .join("");
@@ -351,7 +350,7 @@
             </div>
             <div class="pass-code-big">${escapeHtml(code.token_code)}</div>
             <div style="font-size:0.8rem;"><strong>${escapeHtml(code.display_alias)}</strong> · <span class="mono">${escapeHtml(code.student_ref)}</span> (${escapeHtml(code.batch)})</div>
-            <div class="mono" style="font-size:0.72rem;color:var(--ink-muted);">Session: ${escapeHtml(code.session_id)} · Expires ${formatUtcShort(code.expires_at)}</div>
+            <div class="mono" style="font-size:0.72rem;color:var(--text-secondary);">Session: ${escapeHtml(code.session_id)} · Expires ${formatUtcShort(code.expires_at)}</div>
             <div class="barcode-bars">${bars}</div>
         </div>`;
     }
@@ -524,10 +523,21 @@
             if (res.ok) refreshSnapshot();
         },
         switchTab: function (paneId, btnEl) {
-            document.querySelectorAll(".ledger-pane").forEach(function (el) {
+            document.querySelectorAll("#pane-checkins, #pane-codes, #pane-audit").forEach(function (el) {
                 el.classList.remove("is-active");
             });
             document.querySelectorAll(".ledger-tab").forEach(function (el) {
+                el.classList.remove("is-active");
+            });
+            const pane = document.getElementById(paneId);
+            if (pane) pane.classList.add("is-active");
+            if (btnEl) btnEl.classList.add("is-active");
+        },
+        switchDeckPane: function (paneId, btnEl) {
+            document.querySelectorAll("#deck-pass, #deck-session").forEach(function (el) {
+                el.classList.remove("is-active");
+            });
+            document.querySelectorAll(".mini-tab").forEach(function (el) {
                 el.classList.remove("is-active");
             });
             const pane = document.getElementById(paneId);

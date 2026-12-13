@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="ticket-panel">
-    <div class="panel-head">
-        <h2 class="panel-title">Immutable Audit &amp; State-Transition Ledger</h2>
-        <span class="panel-tag">FR-07 COMPLIANCE</span>
+<section class="bento-card">
+    <div class="card-head">
+        <h2 class="card-title">Immutable Audit &amp; State-Transition Ledger</h2>
+        <span class="card-badge">FR-07 COMPLIANCE</span>
     </div>
 
     <form id="filter-form" class="filter-bar" method="get" action="{{ url_for('web.audit_ledger') }}">
         <div class="f-item">
-            <label for="a-res" style="display:block;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Outcome Filter</label>
+            <label for="a-res" style="display:block;font-size:0.68rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.25rem;">Outcome Filter</label>
             <select id="a-res" name="audit_result">
                 <option value="">All Results</option>
                 <option value="SUCCESS" {% if filters.audit_result == 'SUCCESS' %}selected{% endif %}>SUCCESS</option>
@@ -18,15 +18,15 @@
             </select>
         </div>
         <div class="f-item" style="flex:2 1 260px;">
-            <label for="a-q" style="display:block;font-size:0.68rem;font-weight:700;text-transform:uppercase;">Search Actor / Action / Entity</label>
+            <label for="a-q" style="display:block;font-size:0.68rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.25rem;">Search Actor / Action / Entity</label>
             <input id="a-q" name="q" type="text" value="{{ filters.q }}" placeholder="Arun, CHECKIN_ACCEPTED, STU-26...">
         </div>
         <button type="submit" class="btn btn-primary btn-sm">Filter Ledger</button>
         <a href="{{ url_for('web.audit_ledger') }}" class="btn btn-sm">Reset</a>
     </form>
 
-    <div class="panel-body">
-        <div class="table-wrap">
+    <div class="card-body">
+        <div class="table-wrap ledger-scroll" style="max-height:620px;">
             <table class="ledger-table">
                 <thead>
                     <tr>
@@ -41,12 +41,12 @@
                 <tbody id="audit-tbody">
                     {% for a in snapshot.audit_entries %}
                     <tr>
-                        <td class="mono" style="font-size:0.73rem;">{{ a.created_at[11:19] }} UTC</td>
-                        <td><strong>{{ a.actor_name }}</strong><br><span class="mono" style="font-size:0.7rem;color:var(--ink-muted);">{{ a.actor_role }}</span></td>
+                        <td class="mono" style="font-size:0.73rem;color:var(--text-secondary);">{{ a.created_at[11:19] }} UTC</td>
+                        <td><strong>{{ a.actor_name }}</strong><br><span class="mono" style="font-size:0.7rem;color:var(--text-muted);">{{ a.actor_role }}</span></td>
                         <td class="mono" style="font-weight:700;font-size:0.75rem;">{{ a.action }}</td>
                         <td><span class="status-pill status-{{ a.result }}">{{ a.result }}</span></td>
                         <td style="font-size:0.78rem;">{{ a.detail }}</td>
-                        <td class="mono" style="font-size:0.69rem;color:var(--ink-muted);">{{ a.old_state }} &rarr; {{ a.new_state }}</td>
+                        <td class="mono" style="font-size:0.69rem;color:var(--text-muted);">{{ a.old_state }} &rarr; {{ a.new_state }}</td>
                     </tr>
                     {% else %}
                     <tr><td colspan="6"><div class="empty-state">No audit records match your query.</div></td></tr>
