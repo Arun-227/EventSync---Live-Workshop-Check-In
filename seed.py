@@ -1,0 +1,161 @@
+"""Idempotent synthetic seed data for EventSync - Live Workshop Check-In."""
+
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+
+from werkzeug.security import generate_password_hash
+
+from app.db import create_connection, init_db, utc_iso, utc_now, write_audit
+
+
+def seed_database(db_path: str, *, force_if_empty: bool = True) -> bool:
+    """Populate realistic synthetic EventSync records if the database has no users."""
+    init_db(db_path)
+    conn = create_connection(db_path)
+    try:
+        count = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
+        if force_if_empty and count > 0:
+            return False
+
+        demo_password = os.environ.get("EVENTSYNC_DEMO_PASSWORD", "SyncDemo@2026")
+        pw_hash = generate_password_hash(demo_password)
+        now = utc_now()
+        now_str = utc_iso(now)
+
+        conn.execute("BEGIN IMMEDIATE;")
+
+        # 1. Users — Arun sits at the top position as Lead Event Organizer
+        users = [
+            ("USR-ORG-01", "arun", "Arun · Lead Event Organizer", "organizer", "CSE", "2026"),
+            ("USR-VOL-01", "kiosk_a", "Priya V. · Gate Kiosk-A", "volunteer", "IT", "2026"),
+            ("USR-VOL-02", "kiosk_b", "Karthik R. · Gate Kiosk-B", "volunteer", "ECE", "2026"),
+            ("USR-PAR-01", "maya_p", "Maya S.", "participant", "CSE", "2026-A"),
+            ("USR-PAR-02", "rohan_p", "Rohan K.", "participant", "AI&DS", "2026-B"),
+        ]
+        for uid, uname, dname, role, dept, batch in users:
+            conn.execute(
+                """
+                INSERT INTO users (id, username, display_name, role, department, batch, password_hash, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (uid, uname, dname, role, dept, batch, pw_hash, now_str),
+            )
+
+        # 2. Event chaired by Arun
+        conn.execute(
+            """
+            INSERT INTO events (id, title, venue, organizer_id, status, created_at)
+            VALUES (?, ?, ?, ?, 'active', ?)
+            """,
+            (
+                "EVT-2026-01",
+                "EventSync - Live Workshop Check-In · Cybernaut Tech Summit",
+                "Innovation Block · Labs A/B/C",
+                "USR-ORG-01",
+                now_str,
+            ),
+        )
+
+        # 3. Workshop Sessions + Capacities
+        sessions = [
+            ("SES-001", "Flask Concurrency & Atomic SQLite", "Lab A-102", "Arun (Chief Mentor)", "live", 25, 120),
+            ("SES-002", "Zero-Trust RBAC & CSRF Hardening", "Hall B-204", "Dr. Kavya M.", "live", 15, 90),
+            ("SES-003", "Real-Time SSE Telemetry Pipelines", "Studio C-301", "Prof. Vikram N.", "scheduled", 20, 120),
+        ]
+        for sid, title, room, inst, status, max_seats, ttl in sessions:
+            conn.execute(
+                """
+                INSERT INTO workshop_sessions (
+                    id, event_id, title, room, instructor,
+                    starts_at, ends_at, status, token_ttl_seconds, created_at
+                ) VALUES (?, 'EVT-2026-01', ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (sid, title, room, inst, now_str, utc_iso(now + timedelta(hours=3)), status, ttl, now_str),
+            )
+            conn.execute(
+                "INSERT INTO capacities (session_id, max_seats, checked_in_count, updated_at) VALUES (?, ?, 0, ?)",
+                (sid, max_seats, now_str),
+            )
+
+        # 4. Sample Participant Codes (1 checked-in, 2 active, 1 expired 20s ago for instant CP-5 demo!)
+        t_minus_5m = utc_iso(now - timedelta(minutes=5))
+        t_plus_10m = utc_iso(now + timedelta(minutes=10))
+        t_expired_20s = utc_iso(now - timedelta(seconds=20))
+
+        codes = [
+            ("PCD-0001", "SES-001", "USR-PAR-01", "STU-26-101", "Maya S.", "2026-A", "SYNC-M101-A1", "checked_in", t_minus_5m, t_plus_10m),
+            ("PCD-0002", "SES-001", "USR-PAR-02", "STU-26-102", "Rohan K.", "2026-B", "SYNC-R102-B2", "active", now_str, t_plus_10m),
+            ("PCD-0003", "SES-002", None, "STU-26-103", "Ananya T.", "2026-A", "SYNC-A103-C3", "active", now_str, t_plus_10m),
+            ("PCD-0004", "SES-001", None, "STU-26-104", "Dev P.", "2026-C", "SYNC-EXP20-D4", "active", t_minus_5m, t_expired_20s),
+        ]
+        for cid, sid, puid, sref, alias, batch, tcode, status, iat, eat in codes:
+            conn.execute(
+                """
+                INSERT INTO participant_codes (
+                    id, session_id, participant_user_id, student_ref,
+                    display_alias, batch, token_code, status, issued_at, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (cid, sid, puid, sref, alias, batch, tcode, status, iat, eat),
+            )
+
+        # 5. Initial verified check-in for PCD-0001
+        conn.execute(
+            """
+            INSERT INTO checkins (
+                id, session_id, participant_code_id, student_ref,
+                checked_in_by, kiosk_id, idempotency_key, checked_in_at
+            ) VALUES ('CHK-0001', 'SES-001', 'PCD-0001', 'STU-26-101', 'USR-VOL-01', 'KIOSK-A', 'seed-chk-0001', ?)
+            """,
+            (t_minus_5m,),
+        )
+        conn.execute(
+            "UPDATE capacities SET checked_in_count = 1, updated_at = ? WHERE session_id = 'SES-001'",
+            (t_minus_5m,),
+        )
+
+        # 6. Initial Audit Entries
+        write_audit(
+            conn,
+            actor_id="USR-ORG-01",
+            actor_name="Arun · Lead Event Organizer",
+            actor_role="organizer",
+            action="EVENT_INITIALIZED",
+            entity_type="event",
+            entity_id="EVT-2026-01",
+            old_state={"sessions": 0},
+            new_state={"sessions": 3, "lead_organizer": "Arun"},
+            result="SUCCESS",
+            detail="Arun initialized EventSync workshop schedule and capacities.",
+            created_at=t_minus_5m,
+        )
+        write_audit(
+            conn,
+            actor_id="USR-VOL-01",
+            actor_name="Priya V. · Gate Kiosk-A",
+            actor_role="volunteer",
+            action="CHECKIN_ACCEPTED",
+            entity_type="checkin",
+            entity_id="CHK-0001",
+            old_state={"code_status": "active", "checked_in_count": 0},
+            new_state={"code_status": "checked_in", "checked_in_count": 1, "kiosk_id": "KIOSK-A"},
+            result="SUCCESS",
+            detail="Checked in STU-26-101 (Maya S.) at KIOSK-A [1/25].",
+            created_at=t_minus_5m,
+        )
+
+        conn.execute("COMMIT;")
+        return True
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    target_db = os.environ.get("DATABASE_PATH", os.path.join("instance", "eventsync.db"))
+    created = seed_database(target_db)
+    print(f"Seeded EventSync database at {target_db}: {'created' if created else 'already populated'}")
