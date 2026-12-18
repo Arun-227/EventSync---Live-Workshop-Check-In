@@ -51,6 +51,13 @@ def _csv_safe(value: Any) -> str:
     return text
 
 
+@web_bp.route("/healthz", methods=["GET"])
+def healthz() -> Any:
+    """Lightweight health check endpoint for Render."""
+    get_db().execute("SELECT 1").fetchone()
+    return jsonify({"ok": True, "status": "healthy", "server_time": utc_iso()}), 200
+
+
 @web_bp.route("/login", methods=["GET", "POST"])
 def login() -> Any:
     """Role-based sign-in screen for Organizer (Arun), Volunteer Checkers, and Participants."""

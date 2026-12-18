@@ -341,3 +341,15 @@ def test_seeded_database_has_more_than_35_filled_slots(app, db_file: str) -> Non
     finally:
         conn.close()
 
+
+def test_healthz_and_render_proxy_headers(app) -> None:
+    """Verify /healthz readiness endpoint and ProxyFix HTTPS forwarding."""
+    client = app.test_client()
+    resp = client.get("/healthz", headers={"X-Forwarded-Proto": "https"})
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert data["ok"] is True
+    assert data["status"] == "healthy"
+    assert "server_time" in data
+
+

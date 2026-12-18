@@ -81,7 +81,25 @@ Covers:
 
 ---
 
-## 6. Mentor Checkpoint Demo Script (CP-4 & CP-5)
+## 6. Hosting on Render (`render.yaml` + Gunicorn)
+
+EventSync is configured for one-click **Render** deployment via [render.yaml](render.yaml) and [wsgi.py](wsgi.py):
+
+- **Option A — Render Blueprint (Recommended)**:
+  1. Push this repository to GitHub/GitLab.
+  2. In Render Dashboard, click **New + -> Blueprint** and select your repo. Render automatically reads `render.yaml`, generates `SECRET_KEY`, seeds the 41 demo check-in slots, and starts Gunicorn with threaded SSE support (`--workers 1 --worker-class gthread --threads 16 --timeout 0`).
+- **Option B — Manual Render Web Service**:
+  - **Runtime**: Python 3 (`3.12.10` via `.python-version`)
+  - **Build Command**: `pip install --upgrade pip && pip install -r requirements.txt && python seed.py`
+  - **Start Command**: `gunicorn wsgi:app --workers 1 --worker-class gthread --threads 16 --timeout 0 --bind 0.0.0.0:$PORT`
+  - **Health Check Path**: `/healthz`
+  - **Environment Variables**: `FLASK_ENV=production`, `SECRET_KEY=<random-hex>`, `SESSION_COOKIE_SECURE=true`
+
+> **Note on Render Free Tier vs. Persistent Disk**: On the free plan, Render uses an ephemeral filesystem (re-seeded cleanly on startup by `wsgi.py`). If you upgrade to a paid Render plan and attach a Persistent Disk at `/var/data`, set `DATABASE_PATH=/var/data/eventsync.db` in Render environment variables so live check-ins persist across redeploys.
+
+---
+
+## 7. Mentor Checkpoint Demo Script (CP-4 & CP-5)
 
 1. **Two-Browser Freshness (CP-4)**: Sign in as **Arun** (`arun`) in Browser A and **Kiosk-B** (`kiosk_b`) in Browser B. Issue a pass in Browser A and check in `SYNC-R102-B2` in Browser B—both browsers update live via SSE with new `LAST UPDATE` timestamps.
 2. **Disconnected / Stale State (CP-4)**: Click `Simulate Disconnect` in the top telemetry bar (or stop the server) to display the vermilion `DISCONNECTED / STALE` banner with exact time elapsed since last sync.
