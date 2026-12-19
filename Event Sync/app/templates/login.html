@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block guest_content %}
+<div class="login-stage">
+    <div class="login-bento">
+        <section class="login-hero">
+            <div>
+                <div class="arun-spotlight" style="margin-bottom:1.1rem;">
+                    <div class="arun-avatar">A</div>
+                    <div>
+                        <div class="arun-kicker">Top Position · Lead Organizer</div>
+                        <div class="arun-name">Arun · Chief Workshop Chair</div>
+                    </div>
+                </div>
+                <h1 style="font-family:var(--font-display);font-size:1.85rem;line-height:1.15;margin:0 0 0.7rem;">
+                    EventSync - Live Workshop Check-In
+                </h1>
+                <p style="font-size:0.88rem;color:var(--text-secondary);margin:0;">
+                    Real-time workshop pass issuance, concurrent gate check-in, and immutable audit telemetry powered by Flask, SQLite WAL, and SSE.
+                </p>
+            </div>
+
+            <div>
+                <div class="mono" style="font-size:0.7rem;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.55rem;">
+                    Quick-Fill Demo Identities (Password: SyncDemo@2026)
+                </div>
+                <div style="display:flex;flex-direction:column;gap:0.45rem;">
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('arun')">
+                        <span><strong>Arun</strong> · Lead Event Organizer (Top Chair)</span>
+                        <span class="mono" style="color:#fcd34d;">arun</span>
+                    </button>
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('kiosk_a')">
+                        <span><strong>Priya V.</strong> · Volunteer Checker (Kiosk-A)</span>
+                        <span class="mono" style="color:#6ee7b7;">kiosk_a</span>
+                    </button>
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('kiosk_b')">
+                        <span><strong>Karthik R.</strong> · Volunteer Checker (Kiosk-B)</span>
+                        <span class="mono" style="color:#6ee7b7;">kiosk_b</span>
+                    </button>
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('maya_p')">
+                        <span><strong>Maya S.</strong> · Workshop Participant</span>
+                        <span class="mono" style="color:#7dd3fc;">maya_p</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="login-form-pane">
+            <h2 style="font-family:var(--font-display);margin:0 0 0.35rem;font-size:1.3rem;">Operator &amp; Participant Sign-In</h2>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin:0 0 1.2rem;">
+                Server-enforced RBAC session with CSRF protection.
+            </p>
+
+            {% if error_msg %}
+            <div class="feedback-box feedback-err is-visible" style="margin-bottom:1rem;">
+                {{ error_msg }}
+            </div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('web.login') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field-group">
+                    <label for="username">Username</label>
+                    <input id="username" name="username" type="text" required autocomplete="username" placeholder="e.g., arun">
+                </div>
+                <div class="field-group">
+                    <label for="password">Password</label>
+                    <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter password">
+                </div>
+                <button type="submit" class="btn btn-emerald btn-block" style="margin-top:0.5rem;">
+                    Launch EventSync Studio &rarr;
+                </button>
+            </form>
+
+            <div style="margin-top:1.35rem;padding-top:0.9rem;border-top:1px solid var(--border-subtle);font-size:0.78rem;color:var(--text-muted);">
+                <strong>Privacy Guarantee:</strong> Synthetic student references only — zero Aadhaar, health, financial, or personal address collection.
+            </div>
+        </section>
+    </div>
+</div>
+
+<script>
+function fillDemo(uname) {
+    document.getElementById("username").value = uname;
+    document.getElementById("password").value = "SyncDemo@2026";
+    document.getElementById("username").focus();
+}
+</script>
+{% endblock %}

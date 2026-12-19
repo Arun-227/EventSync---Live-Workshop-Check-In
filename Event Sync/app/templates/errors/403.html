@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="bento-card" style="max-width:620px;margin:2.5rem auto;">
+    <div class="card-head">
+        <h2 class="card-title">403 · Permission Denied</h2>
+        <span class="status-pill status-DENIED">BLOCKED BY SERVER RBAC</span>
+    </div>
+    <div class="card-body">
+        <p style="margin-top:0;">
+            {% if csrf_reason %}
+            Security verification failed: <strong>{{ csrf_reason }}</strong>
+            {% else %}
+            Your current role (<span class="mono"><strong>{{ user.role if user else 'guest' }}</strong></span>) is not authorized to access <span class="mono">{{ attempted_path }}</span>.
+            {% endif %}
+        </p>
+        {% if required_roles %}
+        <p style="font-size:0.84rem;color:var(--text-secondary);">Required role(s): <span class="mono">{{ required_roles|join(', ') }}</span>. This attempt has been logged to the audit ledger.</p>
+        {% endif %}
+        <a href="{{ url_for('web.dashboard') }}" class="btn btn-primary btn-sm">Return to Live Desk</a>
+    </div>
+</div>
+{% endblock %}
+{% block guest_content %}{{ self.content() }}{% endblock %}

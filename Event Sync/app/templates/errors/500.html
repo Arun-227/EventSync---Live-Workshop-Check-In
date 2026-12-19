@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="bento-card" style="max-width:580px;margin:2.5rem auto;">
+    <div class="card-head">
+        <h2 class="card-title">500 · Unexpected Server Error</h2>
+        <span class="status-pill status-REJECTED">SAFE HANDLER</span>
+    </div>
+    <div class="card-body">
+        <p style="margin-top:0;color:var(--text-secondary);">An internal error occurred while processing your request. No stack traces or secrets are exposed.</p>
+        <a href="{{ url_for('web.dashboard') }}" class="btn btn-primary btn-sm">Back to EventSync Desk</a>
+    </div>
+</div>
+{% endblock %}
+{% block guest_content %}{{ self.content() }}{% endblock %}
