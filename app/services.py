@@ -5,12 +5,15 @@ from __future__ import annotations
 import re
 import secrets
 import sqlite3
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
+
+from werkzeug.security import generate_password_hash
 
 from app.db import next_prefixed_id, parse_utc, utc_iso, utc_now, write_audit
 
 STUDENT_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,23}$")
+USERNAME_RE = re.compile(r"^[a-z0-9_]{3,24}$")
 TOKEN_CHARSET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
@@ -42,6 +45,143 @@ def _clean_text(value: str | None, field: str, min_len: int, max_len: int) -> st
     return cleaned
 
 
+def _issue_token_in_tx(
+    conn: sqlite3.Connection,
+    *,
+    actor: dict[str, Any],
+    clean_session: str,
+    clean_ref: str,
+    clean_alias: str,
+    clean_batch: str,
+    now: datetime,
+    now_str: str,
+) -> dict[str, Any]:
+    """Validate session/check-in state and issue a short-lived pass inside an open transaction."""
+    sess = conn.execute(
+        "SELECT id, title, status, token_ttl_seconds FROM workshop_sessions WHERE id = ?",
+        (clean_session,),
+    ).fetchone()
+    if sess is None:
+        raise ServiceError(404, "INVALID_SESSION", f"Session '{clean_session}' does not exist.")
+    if sess["status"] == "closed":
+        raise ServiceError(409, "SESSION_CLOSED", f"Session '{sess['title']}' is closed for registration.")
+
+    existing_checkin = conn.execute(
+        "SELECT id, checked_in_at FROM checkins WHERE session_id = ? AND student_ref = ?",
+        (clean_session, clean_ref),
+    ).fetchone()
+    if existing_checkin is not None:
+        write_audit(
+            conn,
+            actor_id=actor["id"],
+            actor_name=actor["display_name"],
+            actor_role=actor["role"],
+            action="TOKEN_ISSUE_REJECTED",
+            entity_type="participant_code",
+            entity_id=clean_ref,
+            old_state={"status": "checked_in"},
+            new_state={"session_id": clean_session},
+            result="CONFLICT",
+            detail=f"{clean_ref} already checked in to {clean_session} at {existing_checkin['checked_in_at']}.",
+            created_at=now_str,
+        )
+        conn.execute("COMMIT;")
+        raise ServiceError(
+            409,
+            "ALREADY_CHECKED_IN",
+            f"{clean_ref} is already checked in for this session.",
+            {"checked_in_at": existing_checkin["checked_in_at"]},
+        )
+
+    prior_active = conn.execute(
+        """
+        SELECT id, token_code FROM participant_codes
+        WHERE session_id = ? AND student_ref = ? AND status = 'active'
+        """,
+        (clean_session, clean_ref),
+    ).fetchall()
+    for prev in prior_active:
+        conn.execute(
+            "UPDATE participant_codes SET status = 'revoked', revoked_at = ? WHERE id = ?",
+            (now_str, prev["id"]),
+        )
+        write_audit(
+            conn,
+            actor_id=actor["id"],
+            actor_name=actor["display_name"],
+            actor_role=actor["role"],
+            action="TOKEN_SUPERSEDED",
+            entity_type="participant_code",
+            entity_id=prev["id"],
+            old_state={"status": "active", "token_code": prev["token_code"]},
+            new_state={"status": "revoked", "reason": "reissued"},
+            result="SUCCESS",
+            detail=f"Superseded previous active code {prev['token_code']} for {clean_ref}.",
+            created_at=now_str,
+        )
+
+    ttl = int(sess["token_ttl_seconds"])
+    expires_str = utc_iso(now + timedelta(seconds=ttl))
+    code_id = next_prefixed_id(conn, "participant_codes", "PCD")
+    token_code = _generate_token_code()
+    while conn.execute("SELECT 1 FROM participant_codes WHERE token_code = ?", (token_code,)).fetchone():
+        token_code = _generate_token_code()
+
+    participant_uid = actor["id"] if actor["role"] == "participant" else None
+    conn.execute(
+        """
+        INSERT INTO participant_codes (
+            id, session_id, participant_user_id, student_ref,
+            display_alias, batch, token_code, status, issued_at, expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+        """,
+        (
+            code_id,
+            clean_session,
+            participant_uid,
+            clean_ref,
+            clean_alias,
+            clean_batch,
+            token_code,
+            now_str,
+            expires_str,
+        ),
+    )
+    write_audit(
+        conn,
+        actor_id=actor["id"],
+        actor_name=actor["display_name"],
+        actor_role=actor["role"],
+        action="TOKEN_ISSUED",
+        entity_type="participant_code",
+        entity_id=code_id,
+        old_state={"status": None},
+        new_state={
+            "status": "active",
+            "session_id": clean_session,
+            "student_ref": clean_ref,
+            "token_code": token_code,
+            "expires_at": expires_str,
+        },
+        result="SUCCESS",
+        detail=f"Issued {ttl}s check-in token {token_code} for {clean_ref} ({clean_alias}).",
+        created_at=now_str,
+    )
+    return {
+        "id": code_id,
+        "session_id": clean_session,
+        "session_title": sess["title"],
+        "student_ref": clean_ref,
+        "display_alias": clean_alias,
+        "batch": clean_batch,
+        "token_code": token_code,
+        "status": "active",
+        "issued_at": now_str,
+        "expires_at": expires_str,
+        "ttl_seconds": ttl,
+    }
+
+
 def register_participant_token(
     conn: sqlite3.Connection,
     *,
@@ -68,116 +208,15 @@ def register_participant_token(
 
     conn.execute("BEGIN IMMEDIATE;")
     try:
-        sess = conn.execute(
-            "SELECT id, title, status, token_ttl_seconds FROM workshop_sessions WHERE id = ?",
-            (clean_session,),
-        ).fetchone()
-        if sess is None:
-            raise ServiceError(404, "INVALID_SESSION", f"Session '{clean_session}' does not exist.")
-        if sess["status"] == "closed":
-            raise ServiceError(409, "SESSION_CLOSED", f"Session '{sess['title']}' is closed for registration.")
-
-        existing_checkin = conn.execute(
-            "SELECT id, checked_in_at FROM checkins WHERE session_id = ? AND student_ref = ?",
-            (clean_session, clean_ref),
-        ).fetchone()
-        if existing_checkin is not None:
-            write_audit(
-                conn,
-                actor_id=actor["id"],
-                actor_name=actor["display_name"],
-                actor_role=actor["role"],
-                action="TOKEN_ISSUE_REJECTED",
-                entity_type="participant_code",
-                entity_id=clean_ref,
-                old_state={"status": "checked_in"},
-                new_state={"session_id": clean_session},
-                result="CONFLICT",
-                detail=f"{clean_ref} already checked in to {clean_session} at {existing_checkin['checked_in_at']}.",
-                created_at=now_str,
-            )
-            conn.execute("COMMIT;")
-            raise ServiceError(
-                409,
-                "ALREADY_CHECKED_IN",
-                f"{clean_ref} is already checked in for this session.",
-                {"checked_in_at": existing_checkin["checked_in_at"]},
-            )
-
-        # Supersede any prior active token for this student+session so only one active code exists.
-        prior_active = conn.execute(
-            """
-            SELECT id, token_code FROM participant_codes
-            WHERE session_id = ? AND student_ref = ? AND status = 'active'
-            """,
-            (clean_session, clean_ref),
-        ).fetchall()
-        for prev in prior_active:
-            conn.execute(
-                "UPDATE participant_codes SET status = 'revoked', revoked_at = ? WHERE id = ?",
-                (now_str, prev["id"]),
-            )
-            write_audit(
-                conn,
-                actor_id=actor["id"],
-                actor_name=actor["display_name"],
-                actor_role=actor["role"],
-                action="TOKEN_SUPERSEDED",
-                entity_type="participant_code",
-                entity_id=prev["id"],
-                old_state={"status": "active", "token_code": prev["token_code"]},
-                new_state={"status": "revoked", "reason": "reissued"},
-                result="SUCCESS",
-                detail=f"Superseded previous active code {prev['token_code']} for {clean_ref}.",
-                created_at=now_str,
-            )
-
-        ttl = int(sess["token_ttl_seconds"])
-        expires_str = utc_iso(now + timedelta(seconds=ttl))
-        code_id = next_prefixed_id(conn, "participant_codes", "PCD")
-        token_code = _generate_token_code()
-        while conn.execute("SELECT 1 FROM participant_codes WHERE token_code = ?", (token_code,)).fetchone():
-            token_code = _generate_token_code()
-
-        participant_uid = actor["id"] if actor["role"] == "participant" else None
-        conn.execute(
-            """
-            INSERT INTO participant_codes (
-                id, session_id, participant_user_id, student_ref,
-                display_alias, batch, token_code, status, issued_at, expires_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
-            """,
-            (
-                code_id,
-                clean_session,
-                participant_uid,
-                clean_ref,
-                clean_alias,
-                clean_batch,
-                token_code,
-                now_str,
-                expires_str,
-            ),
-        )
-        write_audit(
+        issued = _issue_token_in_tx(
             conn,
-            actor_id=actor["id"],
-            actor_name=actor["display_name"],
-            actor_role=actor["role"],
-            action="TOKEN_ISSUED",
-            entity_type="participant_code",
-            entity_id=code_id,
-            old_state={"status": None},
-            new_state={
-                "status": "active",
-                "session_id": clean_session,
-                "student_ref": clean_ref,
-                "token_code": token_code,
-                "expires_at": expires_str,
-            },
-            result="SUCCESS",
-            detail=f"Issued {ttl}s check-in token {token_code} for {clean_ref} ({clean_alias}).",
-            created_at=now_str,
+            actor=actor,
+            clean_session=clean_session,
+            clean_ref=clean_ref,
+            clean_alias=clean_alias,
+            clean_batch=clean_batch,
+            now=now,
+            now_str=now_str,
         )
         conn.execute("COMMIT;")
     except ServiceError:
@@ -189,19 +228,138 @@ def register_participant_token(
             conn.execute("ROLLBACK;")
         raise
 
-    return {
-        "id": code_id,
-        "session_id": clean_session,
-        "session_title": sess["title"],
-        "student_ref": clean_ref,
-        "display_alias": clean_alias,
-        "batch": clean_batch,
-        "token_code": token_code,
-        "status": "active",
-        "issued_at": now_str,
-        "expires_at": expires_str,
-        "ttl_seconds": ttl,
-    }
+    return issued
+
+
+def list_public_sessions(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Return safe workshop session summary & seat availability for the student registration page."""
+    rows = conn.execute(
+        """
+        SELECT s.id, s.title, s.room, s.instructor, s.status, s.token_ttl_seconds,
+               c.max_seats,
+               (SELECT COUNT(*) FROM checkins chk WHERE chk.session_id = s.id) AS verified_count
+        FROM workshop_sessions s
+        JOIN capacities c ON c.session_id = s.id
+        WHERE s.status != 'closed'
+        ORDER BY CASE s.status WHEN 'live' THEN 0 ELSE 1 END, s.id ASC
+        """
+    ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["remaining_seats"] = max(0, int(item["max_seats"]) - int(item["verified_count"]))
+        result.append(item)
+    return result
+
+
+def register_student_for_event(
+    conn: sqlite3.Connection,
+    *,
+    username: str,
+    password: str,
+    display_name: str,
+    student_ref: str,
+    department: str,
+    batch: str,
+    session_id: str,
+) -> dict[str, Any]:
+    """Create a participant account and issue an initial workshop check-in pass atomically."""
+    clean_username = (username or "").strip().lower()
+    if not USERNAME_RE.match(clean_username):
+        raise ServiceError(
+            400,
+            "VALIDATION_ERROR",
+            "Username must be 3-24 characters using lowercase letters, numbers, or '_'.",
+        )
+    if len(password or "") < 6 or len(password or "") > 72:
+        raise ServiceError(400, "VALIDATION_ERROR", "Password must be between 6 and 72 characters.")
+
+    clean_name = _clean_text(display_name, "Student name", 2, 40)
+    clean_ref = (student_ref or "").strip().upper()
+    if not STUDENT_REF_RE.match(clean_ref):
+        raise ServiceError(
+            400,
+            "VALIDATION_ERROR",
+            "Student ID must be 3-24 characters using letters, numbers, '-' or '_' (e.g., STU-26-305).",
+        )
+    clean_dept = _clean_text(department, "Department", 2, 20).upper()
+    clean_batch = _clean_text(batch, "Batch", 2, 20)
+    clean_session = _clean_text(session_id, "Workshop session", 3, 40)
+
+    now = utc_now()
+    now_str = utc_iso(now)
+    pw_hash = generate_password_hash(password)
+
+    conn.execute("BEGIN IMMEDIATE;")
+    try:
+        existing_user = conn.execute(
+            "SELECT id FROM users WHERE lower(username) = ?",
+            (clean_username,),
+        ).fetchone()
+        if existing_user is not None:
+            raise ServiceError(
+                409,
+                "USERNAME_TAKEN",
+                f"Username '{clean_username}' is already registered. Please sign in or pick another username.",
+            )
+
+        user_id = next_prefixed_id(conn, "users", "USR-PAR", pad=2)
+        # Server enforces role='participant' so self-registration can never escalate privileges.
+        conn.execute(
+            """
+            INSERT INTO users (id, username, display_name, role, department, batch, password_hash, created_at)
+            VALUES (?, ?, ?, 'participant', ?, ?, ?, ?)
+            """,
+            (user_id, clean_username, clean_name, clean_dept, clean_batch, pw_hash, now_str),
+        )
+        actor = {
+            "id": user_id,
+            "username": clean_username,
+            "display_name": clean_name,
+            "role": "participant",
+            "department": clean_dept,
+            "batch": clean_batch,
+        }
+        write_audit(
+            conn,
+            actor_id=user_id,
+            actor_name=clean_name,
+            actor_role="participant",
+            action="STUDENT_REGISTERED",
+            entity_type="user",
+            entity_id=user_id,
+            old_state={"registered": False},
+            new_state={"username": clean_username, "department": clean_dept, "batch": clean_batch, "role": "participant"},
+            result="SUCCESS",
+            detail=f"Student {clean_name} ({clean_username}) registered for event session {clean_session}.",
+            created_at=now_str,
+        )
+
+        issued = _issue_token_in_tx(
+            conn,
+            actor=actor,
+            clean_session=clean_session,
+            clean_ref=clean_ref,
+            clean_alias=clean_name,
+            clean_batch=clean_batch,
+            now=now,
+            now_str=now_str,
+        )
+        conn.execute("COMMIT;")
+    except ServiceError:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK;")
+        raise
+    except sqlite3.IntegrityError:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK;")
+        raise ServiceError(409, "CONFLICT", "Account or pass conflict; please try again.")
+    except Exception:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK;")
+        raise
+
+    return {"user": actor, "code": issued}
 
 
 def process_checkin(

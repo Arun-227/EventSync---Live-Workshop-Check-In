@@ -50,8 +50,8 @@
                     <div class="field-group">
                         <label for="kiosk-id-select">Kiosk Terminal</label>
                         <select id="kiosk-id-select" name="kiosk_id">
-                            <option value="KIOSK-A" {% if user.username == 'kiosk_a' %}selected{% endif %}>KIOSK-A (Gate 1)</option>
-                            <option value="KIOSK-B" {% if user.username == 'kiosk_b' %}selected{% endif %}>KIOSK-B (Gate 2)</option>
+                            <option value="KIOSK-A" {% if user.username == 'priya' %}selected{% endif %}>KIOSK-A (Gate 1)</option>
+                            <option value="KIOSK-B" {% if user.username == 'karthik' %}selected{% endif %}>KIOSK-B (Gate 2)</option>
                             <option value="KIOSK-ARUN" {% if user.role == 'organizer' %}selected{% endif %}>KIOSK-ARUN (Chair Desk)</option>
                         </select>
                     </div>
@@ -121,7 +121,7 @@
                     <div class="field-row-2">
                         <div class="field-group">
                             <label for="reg-student-ref">Student Ref ID</label>
-                            <input id="reg-student-ref" name="student_ref" type="text" class="mono" required placeholder="STU-26-160" value="{% if user.role == 'participant' %}STU-26-101{% endif %}">
+                            <input id="reg-student-ref" name="student_ref" type="text" class="mono" required placeholder="STU-26-160" value="{% if user.username == 'maya_p' %}STU-26-101{% endif %}">
                         </div>
                         <div class="field-group">
                             <label for="reg-batch">Batch</label>

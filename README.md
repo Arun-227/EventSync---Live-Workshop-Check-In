@@ -46,8 +46,8 @@ Open `http://127.0.0.1:5000` in two separate browsers (e.g., Chrome + Edge/Incog
 | Role | Username | Display Name | Capabilities |
 | :--- | :--- | :--- | :--- |
 | **Organizer (Top Chair)** | `arun` | **Arun · Lead Event Organizer** | Full command: create/update sessions, change capacity/TTL, revoke codes, check-in, export CSV, audit ledger |
-| **Volunteer Checker** | `kiosk_a` | Priya V. · Gate Kiosk-A | Operate check-in kiosk, issue passes, view live counts & audit |
-| **Volunteer Checker** | `kiosk_b` | Karthik R. · Gate Kiosk-B | Operate second check-in kiosk concurrently |
+| **Volunteer Checker** | `priya` | Priya V. · Gate Kiosk-A | Operate check-in kiosk, issue passes, view live counts & audit |
+| **Volunteer Checker** | `karthik` | Karthik R. · Gate Kiosk-B | Operate second check-in kiosk concurrently |
 | **Participant** | `maya_p` | Maya S. (`STU-26-101`) | Issue short-lived check-in pass, view live capacity (blocked from kiosk/organizer routes) |
 
 ---
@@ -101,7 +101,7 @@ EventSync is configured for one-click **Render** deployment via [render.yaml](re
 
 ## 7. Mentor Checkpoint Demo Script (CP-4 & CP-5)
 
-1. **Two-Browser Freshness (CP-4)**: Sign in as **Arun** (`arun`) in Browser A and **Kiosk-B** (`kiosk_b`) in Browser B. Issue a pass in Browser A and check in `SYNC-R102-B2` in Browser B—both browsers update live via SSE with new `LAST UPDATE` timestamps.
+1. **Two-Browser Freshness (CP-4)**: Sign in as **Arun** (`arun`) in Browser A and **Karthik** (`karthik`) in Browser B. Issue a pass in Browser A and check in `SYNC-R102-B2` in Browser B—both browsers update live via SSE with new `LAST UPDATE` timestamps.
 2. **Disconnected / Stale State (CP-4)**: Click `Simulate Disconnect` in the top telemetry bar (or stop the server) to display the vermilion `DISCONNECTED / STALE` banner with exact time elapsed since last sync.
 3. **Hidden Challenge (CP-5)**:
    - Submit `SYNC-EXP20-D4` (expired 20 seconds ago) -> rejected with `410 TOKEN_EXPIRED` (`expired_seconds_ago >= 20`).

@@ -72,8 +72,8 @@ def seed_database(db_path: str, *, force_if_empty: bool = True) -> bool:
         # 1. Users — Arun sits at the top position as Lead Event Organizer
         users = [
             ("USR-ORG-01", "arun", "Arun · Lead Event Organizer", "organizer", "CSE", "2026"),
-            ("USR-VOL-01", "kiosk_a", "Priya V. · Gate Kiosk-A", "volunteer", "IT", "2026"),
-            ("USR-VOL-02", "kiosk_b", "Karthik R. · Gate Kiosk-B", "volunteer", "ECE", "2026"),
+            ("USR-VOL-01", "priya", "Priya V. · Gate Kiosk-A", "volunteer", "IT", "2026"),
+            ("USR-VOL-02", "karthik", "Karthik R. · Gate Kiosk-B", "volunteer", "ECE", "2026"),
             ("USR-PAR-01", "maya_p", "Maya S.", "participant", "CSE", "2026-A"),
             ("USR-PAR-02", "rohan_p", "Rohan K.", "participant", "AI&DS", "2026-B"),
         ]

@@ -4,74 +4,155 @@
     <div class="login-bento">
         <section class="login-hero">
             <div>
-                <div class="arun-spotlight" style="margin-bottom:1.1rem;">
+                <div class="arun-spotlight" style="margin-bottom:1.05rem;">
                     <div class="arun-avatar">A</div>
                     <div>
                         <div class="arun-kicker">Top Position · Lead Organizer</div>
                         <div class="arun-name">Arun · Chief Workshop Chair</div>
                     </div>
                 </div>
-                <h1 style="font-family:var(--font-display);font-size:1.85rem;line-height:1.15;margin:0 0 0.7rem;">
+                <h1 style="font-family:var(--font-display);font-size:1.78rem;line-height:1.15;margin:0 0 0.6rem;">
                     EventSync - Live Workshop Check-In
                 </h1>
-                <p style="font-size:0.88rem;color:var(--text-secondary);margin:0;">
-                    Real-time workshop pass issuance, concurrent gate check-in, and immutable audit telemetry powered by Flask, SQLite WAL, and SSE.
+                <p style="font-size:0.86rem;color:var(--text-secondary);margin:0;">
+                    Students can register directly for an open workshop session to receive an instant short-lived check-in pass, or operators can sign in to manage kiosks.
                 </p>
             </div>
 
             <div>
-                <div class="mono" style="font-size:0.7rem;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.55rem;">
-                    Quick-Fill Demo Identities (Password: SyncDemo@2026)
+                <div class="mono" style="font-size:0.68rem;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.45rem;">
+                    Quick-Fill Staff &amp; Demo Sign-In (Password: SyncDemo@2026)
                 </div>
-                <div style="display:flex;flex-direction:column;gap:0.45rem;">
+                <div style="display:flex;flex-direction:column;gap:0.4rem;">
                     <button type="button" class="quick-role-btn" onclick="fillDemo('arun')">
                         <span><strong>Arun</strong> · Lead Event Organizer (Top Chair)</span>
                         <span class="mono" style="color:#fcd34d;">arun</span>
                     </button>
-                    <button type="button" class="quick-role-btn" onclick="fillDemo('kiosk_a')">
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('priya')">
                         <span><strong>Priya V.</strong> · Volunteer Checker (Kiosk-A)</span>
-                        <span class="mono" style="color:#6ee7b7;">kiosk_a</span>
+                        <span class="mono" style="color:#6ee7b7;">priya</span>
                     </button>
-                    <button type="button" class="quick-role-btn" onclick="fillDemo('kiosk_b')">
+                    <button type="button" class="quick-role-btn" onclick="fillDemo('karthik')">
                         <span><strong>Karthik R.</strong> · Volunteer Checker (Kiosk-B)</span>
-                        <span class="mono" style="color:#6ee7b7;">kiosk_b</span>
-                    </button>
-                    <button type="button" class="quick-role-btn" onclick="fillDemo('maya_p')">
-                        <span><strong>Maya S.</strong> · Workshop Participant</span>
-                        <span class="mono" style="color:#7dd3fc;">maya_p</span>
+                        <span class="mono" style="color:#6ee7b7;">karthik</span>
                     </button>
                 </div>
             </div>
         </section>
 
         <section class="login-form-pane">
-            <h2 style="font-family:var(--font-display);margin:0 0 0.35rem;font-size:1.3rem;">Operator &amp; Participant Sign-In</h2>
-            <p style="font-size:0.84rem;color:var(--text-secondary);margin:0 0 1.2rem;">
-                Server-enforced RBAC session with CSRF protection.
-            </p>
-
-            {% if error_msg %}
-            <div class="feedback-box feedback-err is-visible" style="margin-bottom:1rem;">
-                {{ error_msg }}
-            </div>
-            {% endif %}
-
-            <form method="post" action="{{ url_for('web.login') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="field-group">
-                    <label for="username">Username</label>
-                    <input id="username" name="username" type="text" required autocomplete="username" placeholder="e.g., arun">
-                </div>
-                <div class="field-group">
-                    <label for="password">Password</label>
-                    <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter password">
-                </div>
-                <button type="submit" class="btn btn-emerald btn-block" style="margin-top:0.5rem;">
-                    Launch EventSync Studio &rarr;
+            <div class="auth-switcher" role="tablist" aria-label="Authentication mode">
+                <button
+                    type="button"
+                    id="tab-btn-register"
+                    class="auth-switch-btn {% if active_tab != 'signin' %}is-active{% endif %}"
+                    onclick="switchAuthTab('register')"
+                >
+                    Student Event Register
                 </button>
-            </form>
+                <button
+                    type="button"
+                    id="tab-btn-signin"
+                    class="auth-switch-btn {% if active_tab == 'signin' %}is-active{% endif %}"
+                    onclick="switchAuthTab('signin')"
+                >
+                    Sign In
+                </button>
+            </div>
 
-            <div style="margin-top:1.35rem;padding-top:0.9rem;border-top:1px solid var(--border-subtle);font-size:0.78rem;color:var(--text-muted);">
+            <!-- TAB 1: STUDENT EVENT REGISTRATION -->
+            <div id="auth-pane-register" class="auth-pane {% if active_tab != 'signin' %}is-active{% endif %}">
+                <h2 style="font-family:var(--font-display);margin:0 0 0.28rem;font-size:1.25rem;">Student Event Registration</h2>
+                <p style="font-size:0.82rem;color:var(--text-secondary);margin:0 0 1rem;">
+                    Create your student pass account and pick a workshop session to get your live check-in code immediately.
+                </p>
+
+                {% if reg_error %}
+                <div class="feedback-box feedback-err is-visible" style="margin-bottom:0.9rem;">
+                    {{ reg_error }}
+                </div>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('web.register_student') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="field-group">
+                        <label for="reg-session-id">Select Workshop Event Session</label>
+                        <select id="reg-session-id" name="session_id" required>
+                            {% for s in public_sessions %}
+                            <option value="{{ s.id }}" {% if reg_form.get('session_id') == s.id %}selected{% endif %}>
+                                {{ s.id }} · {{ s.title }} ({{ s.remaining_seats }} seats left · {{ s.token_ttl_seconds }}s pass)
+                            </option>
+                            {% else %}
+                            <option value="">No open sessions available</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field-row-2">
+                        <div class="field-group">
+                            <label for="reg-display-name">Student Name</label>
+                            <input id="reg-display-name" name="display_name" type="text" required minlength="2" maxlength="40" value="{{ reg_form.get('display_name', '') }}" placeholder="e.g., Anitha R.">
+                        </div>
+                        <div class="field-group">
+                            <label for="reg-student-ref">Student Ref ID</label>
+                            <input id="reg-student-ref" name="student_ref" type="text" class="mono" required value="{{ reg_form.get('student_ref', '') }}" placeholder="STU-26-305">
+                        </div>
+                    </div>
+                    <div class="field-row-2">
+                        <div class="field-group">
+                            <label for="reg-department">Department</label>
+                            <input id="reg-department" name="department" type="text" required minlength="2" maxlength="20" value="{{ reg_form.get('department', 'CSE') }}" placeholder="CSE">
+                        </div>
+                        <div class="field-group">
+                            <label for="reg-batch">Batch</label>
+                            <input id="reg-batch" name="batch" type="text" required minlength="2" maxlength="20" value="{{ reg_form.get('batch', '2026-A') }}" placeholder="2026-A">
+                        </div>
+                    </div>
+                    <div class="field-row-2">
+                        <div class="field-group">
+                            <label for="reg-username">Choose Username</label>
+                            <input id="reg-username" name="username" type="text" class="mono" required minlength="3" maxlength="24" value="{{ reg_form.get('username', '') }}" placeholder="anitha_26">
+                        </div>
+                        <div class="field-group">
+                            <label for="reg-password">Create Password</label>
+                            <input id="reg-password" name="password" type="password" required minlength="6" maxlength="72" placeholder="Min 6 chars">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-emerald btn-block" style="margin-top:0.35rem;">
+                        Register for Event &amp; Get Pass &rarr;
+                    </button>
+                </form>
+            </div>
+
+            <!-- TAB 2: EXISTING OPERATOR / STUDENT SIGN-IN -->
+            <div id="auth-pane-signin" class="auth-pane {% if active_tab == 'signin' %}is-active{% endif %}">
+                <h2 style="font-family:var(--font-display);margin:0 0 0.28rem;font-size:1.25rem;">Operator &amp; Student Sign-In</h2>
+                <p style="font-size:0.82rem;color:var(--text-secondary);margin:0 0 1rem;">
+                    Server-enforced RBAC session with CSRF protection.
+                </p>
+
+                {% if error_msg %}
+                <div class="feedback-box feedback-err is-visible" style="margin-bottom:0.9rem;">
+                    {{ error_msg }}
+                </div>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('web.login') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="field-group">
+                        <label for="username">Username</label>
+                        <input id="username" name="username" type="text" required autocomplete="username" placeholder="e.g., arun">
+                    </div>
+                    <div class="field-group">
+                        <label for="password">Password</label>
+                        <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter password">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block" style="margin-top:0.45rem;">
+                        Launch EventSync Studio &rarr;
+                    </button>
+                </form>
+            </div>
+
+            <div style="margin-top:1.25rem;padding-top:0.85rem;border-top:1px solid var(--border-subtle);font-size:0.77rem;color:var(--text-muted);">
                 <strong>Privacy Guarantee:</strong> Synthetic student references only — zero Aadhaar, health, financial, or personal address collection.
             </div>
         </section>
@@ -79,7 +160,26 @@
 </div>
 
 <script>
+function switchAuthTab(mode) {
+    var regPane = document.getElementById("auth-pane-register");
+    var signPane = document.getElementById("auth-pane-signin");
+    var regBtn = document.getElementById("tab-btn-register");
+    var signBtn = document.getElementById("tab-btn-signin");
+    if (mode === "signin") {
+        regPane.classList.remove("is-active");
+        signPane.classList.add("is-active");
+        regBtn.classList.remove("is-active");
+        signBtn.classList.add("is-active");
+    } else {
+        signPane.classList.remove("is-active");
+        regPane.classList.add("is-active");
+        signBtn.classList.remove("is-active");
+        regBtn.classList.add("is-active");
+    }
+}
+
 function fillDemo(uname) {
+    switchAuthTab("signin");
     document.getElementById("username").value = uname;
     document.getElementById("password").value = "SyncDemo@2026";
     document.getElementById("username").focus();

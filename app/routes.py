@@ -28,8 +28,10 @@ from app.services import (
     ServiceError,
     build_live_snapshot,
     create_workshop_session,
+    list_public_sessions,
     process_checkin,
     register_participant_token,
+    register_student_for_event,
     revoke_code,
     update_workshop_session,
 )
@@ -60,15 +62,18 @@ def healthz() -> Any:
 
 @web_bp.route("/login", methods=["GET", "POST"])
 def login() -> Any:
-    """Role-based sign-in screen for Organizer (Arun), Volunteer Checkers, and Participants."""
+    """Role-based sign-in and student event registration screen."""
     if get_current_user() is not None:
         return redirect(url_for("web.dashboard"))
 
+    conn = get_db()
     error_msg: str | None = None
+    active_tab = "signin" if request.args.get("tab") == "signin" else "register"
+
     if request.method == "POST":
+        active_tab = "signin"
         username = (request.form.get("username") or "").strip().lower()
         password = request.form.get("password") or ""
-        conn = get_db()
         row = conn.execute(
             "SELECT * FROM users WHERE lower(username) = ?",
             (username,),
@@ -110,7 +115,88 @@ def login() -> Any:
                 next_url = url_for("web.dashboard")
             return redirect(next_url)
 
-    return render_template("login.html", error_msg=error_msg)
+    return render_template(
+        "login.html",
+        error_msg=error_msg,
+        reg_error=None,
+        reg_form={},
+        active_tab=active_tab,
+        public_sessions=list_public_sessions(conn),
+    )
+
+
+@web_bp.route("/register", methods=["GET"])
+def register_page() -> Any:
+    """Direct shortcut to the student event registration tab on /login."""
+    if get_current_user() is not None:
+        return redirect(url_for("web.dashboard"))
+    return render_template(
+        "login.html",
+        error_msg=None,
+        reg_error=None,
+        reg_form={},
+        active_tab="register",
+        public_sessions=list_public_sessions(get_db()),
+    )
+
+
+@web_bp.route("/register-student", methods=["POST"])
+def register_student() -> Any:
+    """Self-register a student participant for an event session and issue a check-in pass."""
+    if get_current_user() is not None:
+        return redirect(url_for("web.dashboard"))
+
+    conn = get_db()
+    form_data = {
+        "display_name": (request.form.get("display_name") or "").strip(),
+        "student_ref": (request.form.get("student_ref") or "").strip().upper(),
+        "department": (request.form.get("department") or "").strip(),
+        "batch": (request.form.get("batch") or "").strip(),
+        "username": (request.form.get("username") or "").strip().lower(),
+        "session_id": (request.form.get("session_id") or "").strip(),
+    }
+    password = request.form.get("password") or ""
+
+    try:
+        created = register_student_for_event(
+            conn,
+            username=form_data["username"],
+            password=password,
+            display_name=form_data["display_name"],
+            student_ref=form_data["student_ref"],
+            department=form_data["department"],
+            batch=form_data["batch"],
+            session_id=form_data["session_id"],
+        )
+    except ServiceError as err:
+        return (
+            render_template(
+                "login.html",
+                error_msg=None,
+                reg_error=err.message,
+                reg_form=form_data,
+                active_tab="register",
+                public_sessions=list_public_sessions(conn),
+            ),
+            err.status_code,
+        )
+
+    session.clear()
+    session["user_id"] = created["user"]["id"]
+    session.permanent = True
+    broadcaster.publish(
+        "state_changed",
+        {
+            "reason": "STUDENT_REGISTERED",
+            "session_id": created["code"]["session_id"],
+            "code_id": created["code"]["id"],
+        },
+    )
+    flash(
+        f"Registered for {created['code']['session_title']}! Your check-in pass is {created['code']['token_code']} (valid {created['code']['ttl_seconds']}s).",
+        "info",
+    )
+    return redirect(url_for("web.dashboard"))
 
 
 @web_bp.route("/logout", methods=["POST"])

@@ -39,7 +39,7 @@ def test_rbac_blocks_unauthorized_actions_and_audits(app, db_file: str) -> None:
 
     # Volunteer can check in, but cannot create/modify sessions or revoke codes
     v_client = app.test_client()
-    login_as(v_client, "kiosk_a")
+    login_as(v_client, "priya")
     assert v_client.post("/api/sessions", json={"title": "Rogue", "room": "X", "instructor": "X"}).status_code == 403
     assert v_client.patch("/api/sessions/SES-001", json={"max_seats": 99}).status_code == 403
     assert v_client.post("/api/codes/PCD-0002/revoke", json={}).status_code == 403
@@ -101,7 +101,7 @@ def test_register_and_short_lived_token_superseding(app) -> None:
 
     # First superseded token is now revoked and rejected at check-in
     v_client = app.test_client()
-    login_as(v_client, "kiosk_a")
+    login_as(v_client, "priya")
     chk_old = v_client.post(
         "/api/checkin",
         json={"session_id": "SES-002", "token_code": code1, "kiosk_id": "KIOSK-A", "idempotency_key": "k-sup-1"},
@@ -113,7 +113,7 @@ def test_register_and_short_lived_token_superseding(app) -> None:
 def test_expired_20s_ago_revoked_invalid_session_and_mismatch(app, db_file: str) -> None:
     """Verify rejection of 20s-expired token (CP-5), revoked token, invalid session, and session mismatch."""
     v_client = app.test_client()
-    login_as(v_client, "kiosk_a")
+    login_as(v_client, "priya")
 
     # 1. Seeded code SYNC-EXP20-D4 expired 20 seconds ago
     exp_resp = v_client.post(
@@ -172,8 +172,8 @@ def test_idempotent_retry_and_duplicate_scan_from_second_browser(app, db_file: s
     """Same idempotency key replays safely; second browser duplicate scan is rejected with zero double-count."""
     kiosk1 = app.test_client()
     kiosk2 = app.test_client()
-    login_as(kiosk1, "kiosk_a")
-    login_as(kiosk2, "kiosk_b")
+    login_as(kiosk1, "priya")
+    login_as(kiosk2, "karthik")
 
     # Kiosk-A checks in STU-26-102 using SYNC-R102-B2
     first = kiosk1.post(
@@ -351,5 +351,91 @@ def test_healthz_and_render_proxy_headers(app) -> None:
     assert data["ok"] is True
     assert data["status"] == "healthy"
     assert "server_time" in data
+
+
+def test_student_registration_on_login_page_and_pass_issuance(app, csrf_app, db_file: str) -> None:
+    """Students can register on /login for a session, get a pass, and stay restricted to participant role."""
+    # 1. /login and /register render the student registration form with clean staff quick-fills
+    client = app.test_client()
+    login_html = client.get("/login").get_data(as_text=True)
+    assert "Student Event Registration" in login_html
+    assert "SES-001" in login_html
+    assert "Live Event Sessions &amp; Open Seats" not in login_html
+    assert "maya_p" not in login_html
+    assert "priya" in login_html
+    assert "karthik" in login_html
+    assert client.get("/register").status_code == 200
+
+    # 2. Register a new student for SES-001
+    reg_resp = client.post(
+        "/register-student",
+        data={
+            "session_id": "SES-001",
+            "display_name": "Anitha R.",
+            "student_ref": "STU-26-305",
+            "department": "CSE",
+            "batch": "2026-A",
+            "username": "anitha_26",
+            "password": "PassWord@123",
+        },
+        follow_redirects=True,
+    )
+    assert reg_resp.status_code == 200
+    dash_html = reg_resp.get_data(as_text=True)
+    assert "Registered for Flask Concurrency" in dash_html
+    assert "SYNC-" in dash_html
+
+    # 3. Verify newly registered student is strictly 'participant' (blocked from kiosk & organizer routes)
+    assert client.post("/api/checkin", json={"session_id": "SES-001", "token_code": "SYNC-R102-B2"}).status_code == 403
+    assert client.post("/api/sessions", json={"title": "Rogue", "room": "R1", "instructor": "X"}).status_code == 403
+
+    # 4. Duplicate username is rejected cleanly (409)
+    dup_client = app.test_client()
+    dup_resp = dup_client.post(
+        "/register-student",
+        data={
+            "session_id": "SES-001",
+            "display_name": "Another Student",
+            "student_ref": "STU-26-306",
+            "department": "IT",
+            "batch": "2026-B",
+            "username": "anitha_26",
+            "password": "PassWord@123",
+        },
+    )
+    assert dup_resp.status_code == 409
+    assert "already registered" in dup_resp.get_data(as_text=True)
+
+    # 5. CSRF blocks forged /register-student POST without token
+    forged = csrf_app.test_client().post(
+        "/register-student",
+        data={
+            "session_id": "SES-001",
+            "display_name": "Bot",
+            "student_ref": "STU-26-999",
+            "department": "CSE",
+            "batch": "2026-A",
+            "username": "bot_999",
+            "password": "PassWord@123",
+        },
+    )
+    assert forged.status_code == 400
+
+    # 6. Verify DB state and audit trail
+    conn = create_connection(db_file)
+    try:
+        user_row = conn.execute("SELECT role, department FROM users WHERE username = 'anitha_26'").fetchone()
+        assert user_row is not None
+        assert user_row["role"] == "participant"
+        assert user_row["department"] == "CSE"
+        code_row = conn.execute("SELECT token_code, status FROM participant_codes WHERE student_ref = 'STU-26-305'").fetchone()
+        assert code_row is not None
+        assert code_row["status"] == "active"
+        audit_row = conn.execute("SELECT result FROM audit_entries WHERE action = 'STUDENT_REGISTERED'").fetchone()
+        assert audit_row is not None
+        assert audit_row["result"] == "SUCCESS"
+    finally:
+        conn.close()
+
 
 

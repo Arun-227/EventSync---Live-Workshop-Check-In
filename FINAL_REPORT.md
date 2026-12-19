@@ -25,7 +25,7 @@ At student technical workshops, organizers need fast, accurate seat counts and t
 
 ### Intended Users (Personas)
 1. **Event Organizer — Arun (Top Position)**: Chairs the event (`EVT-2026-01`), creates and opens/closes sessions, tunes capacity and token TTL, revokes passes, inspects the audit ledger, and exports anonymized attendance CSVs.
-2. **Volunteer Checker (`kiosk_a`, `kiosk_b`)**: Operates gate check-in terminals, validates short-lived participant tokens, handles rejected/expired scans, and views live seat counts.
+2. **Volunteer Checker (`priya`, `karthik`)**: Operates gate check-in terminals, validates short-lived participant tokens, handles rejected/expired scans, and views live seat counts.
 3. **Participant (`maya_p`, `rohan_p`)**: Registers for workshop sessions using synthetic student references (`STU-26-XXX`), receives short-lived `SYNC-XXXX-XX` passes, and monitors live capacity.
 
 ### Measurable Objectives & Scope

@@ -860,6 +860,62 @@ table.ledger-table {
     padding: 2.1rem;
 }
 
+.auth-switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+    padding: 0.32rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    margin-bottom: 1.25rem;
+}
+
+.auth-switch-btn {
+    padding: 0.52rem 0.75rem;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.auth-switch-btn.is-active {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.16));
+    color: var(--text-primary);
+    border: 1px solid rgba(16, 185, 129, 0.42);
+}
+
+.auth-pane {
+    display: none;
+}
+
+.auth-pane.is-active {
+    display: block;
+}
+
+.public-session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.public-session-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.46rem 0.7rem;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.76rem;
+}
+
 .quick-role-btn {
     width: 100%;
     text-align: left;
